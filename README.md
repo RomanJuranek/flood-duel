@@ -16,7 +16,7 @@ A two-player territory game (against the computer or a friend on the same screen
 |--------|-------|
 | Opponent | computer (easy / normal / hard) or human |
 | Cell shape | squares / hexagons |
-| Width, height | 4–40 |
+| Width, height | 4–40; by default estimated from the screen of each client ("fit to screen" restores it after a manual change) |
 | Colors | 3–8 |
 | Max same-color cluster | 1–12 (best effort with few colors, e.g. hexagons with 3) |
 

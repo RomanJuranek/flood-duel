@@ -2,6 +2,16 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.3.5] - 2026-12-21
+
+### Added
+- Fullscreen button on the setup and game screens (hidden where the browser has no Fullscreen API, e.g. iPhone Safari).
+- GitHub link, a small icon at the bottom of the setup screen.
+- Board width and height are estimated from each client's screen (and re-estimated on resize or rotation) until changed by hand; "fit to screen" restores the estimate.
+
+### Changed
+- Setup screen is compact and fits the screen without scrolling on phones (portrait and landscape) and desktop.
+
 ## [0.3.4] - 2026-12-21
 
 ### Fixed

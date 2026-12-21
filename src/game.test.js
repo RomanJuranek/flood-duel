@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, play, score, neighbors } from './game.js';
+import { newGame, play, score, neighbors, fitBoard } from './game.js';
 
 test('flood, forbidden colour, game end', () => {
   const g = newGame('square', 4, 1, 3, [0, 1, 1, 2]);
@@ -51,4 +51,10 @@ test('swap puts Player 1 bottom-right and Player 2 top-left', () => {
   const g = newGame('square', 4, 1, 3, [0, 1, 1, 2], 4, true);
   assert.deepEqual([g.owner[3], g.owner[0]], [0, 1]);
   assert.deepEqual(g.cur, [2, 0]);
+});
+
+test('fitBoard sizes the board to the screen', () => {
+  assert.deepEqual(fitBoard('square', 374, 619), [11, 18]);
+  assert.deepEqual(fitBoard('hex', 374, 619), [10, 20]);
+  assert.deepEqual(fitBoard('square', 100, 100), [4, 4]);
 });

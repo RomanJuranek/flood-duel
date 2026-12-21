@@ -82,3 +82,10 @@ export function play(g, c) {
     || (!canGain(g, 0) && !canGain(g, 1));      // nobody can capture anything any more
   return true;
 }
+
+// Board size that fills an aw x ah px area with comfortable cells (pitch >= 28 px, ~11 cells across the short side).
+export function fitBoard(shape, aw, ah) {
+  const p = Math.max(28, Math.min(aw, ah) / 11), r = p / Math.sqrt(3); // p: cell pitch, r: hex radius
+  const [w, h] = shape === 'hex' ? [aw / p - 0.5, (ah / r - 0.5) / 1.5] : [aw / p, ah / p];
+  return [w, h].map(v => Math.min(40, Math.max(4, Math.floor(v))));
+}

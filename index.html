@@ -16,31 +16,43 @@
   .dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; flex: none; border: 2px solid #000; background: #fff; }
   .dot.b { background: #000; border-color: #fff; }
 
-  /* setup screen */
-  #setup { height: 100%; overflow: auto; display: flex; padding: 20px; }
-  #setup form { margin: auto; width: min(440px, 100%); display: grid; gap: 18px; }
-  h1 { margin: 0; text-align: center; font-size: clamp(2.2rem, 9vw, 3.2rem); letter-spacing: -.02em;
+  /* setup screen: sized to fit the screen without scrolling (scrolls only on tiny viewports) */
+  #setup { height: 100dvh; overflow: auto; display: flex; flex-direction: column; padding: 12px 16px 4px; }
+  .sbar { position: fixed; top: 8px; right: 12px; }
+  .gh { flex: none; align-self: center; display: grid; place-items: center; width: 36px; height: 36px; color: var(--dim); }
+  .gh:hover { color: var(--fg); }
+  .gh svg { width: 20px; height: 20px; fill: currentColor; }
+  .link { background: none; border: 0; padding: 4px 6px; color: var(--accent); text-decoration: underline; font-size: inherit; }
+  .icon { width: 40px; height: 40px; border-radius: 12px; border: 2px solid var(--line); background: transparent; font-size: 1.2rem; }
+  #setup form { margin: auto; width: min(440px, 100%); display: grid; gap: clamp(8px, 1.8vh, 16px); }
+  h1 { margin: 0; text-align: center; font-size: clamp(1.9rem, min(9vw, 6.5vh), 3.2rem); letter-spacing: -.02em; line-height: 1.1;
     background: linear-gradient(90deg, #e6194b, #f58231, #ffe119, #3cb44b, #42d4f4, #4363d8, #911eb4);
     -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .tag { margin: -12px 0 0; text-align: center; color: var(--dim); }
-  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 14px; }
+  .tag { margin: 0; text-align: center; color: var(--dim); }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: clamp(10px, 1.8vh, 16px); display: grid; gap: clamp(6px, 1.4vh, 12px); }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .seg.three { grid-template-columns: repeat(3, 1fr); }
-  .lbl { color: var(--dim); font-size: .85rem; margin-bottom: -8px; }
   .seg label { position: relative; }
   .seg input { position: absolute; opacity: 0; inset: 0; }
-  .seg span { display: block; text-align: center; padding: 12px 8px; border-radius: 12px; border: 2px solid var(--line); }
+  .seg span { display: block; text-align: center; padding: clamp(6px, 1.4vh, 11px) 8px; border-radius: 12px; border: 2px solid var(--line); }
   .seg input:checked + span { border-color: var(--accent); background: #7c8cff26; }
-  .seg input:focus-visible + span, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
-  .row output { font-weight: 700; font-variant-numeric: tabular-nums; }
-  .row input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); height: 28px; margin: 0; }
-  #swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .seg input:focus-visible + span, button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .row { display: grid; grid-template-columns: 6em 1fr 1.8em; gap: 10px; align-items: center; }
+  .row output { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+  .row input { width: 100%; accent-color: var(--accent); height: 26px; margin: 0; }
+  #swatches { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
   #swatches i { width: 22px; height: 22px; border-radius: 6px; }
-  #info { color: var(--dim); font-size: .9rem; text-align: center; margin: -4px 0 0; }
-  .btn { border: 0; border-radius: 14px; padding: 14px 18px; font-weight: 700; font-size: 1.1rem; background: var(--accent); color: #0b0c18; }
+  #info { color: var(--dim); font-size: .9rem; text-align: center; margin: 0; }
+  .btn { border: 0; border-radius: 14px; padding: clamp(10px, 1.8vh, 14px) 18px; font-weight: 700; font-size: 1.1rem; background: var(--accent); color: #0b0c18; }
   .btn.ghost { background: transparent; color: var(--fg); border: 2px solid var(--line); }
   .btn:active { transform: scale(.98); }
+  @media (max-height: 700px) { .tag, #swatches { display: none; } }
+  @media (orientation: landscape) and (max-height: 520px) { /* phone on its side: title left, settings right */
+    #setup form { width: min(860px, 100%); grid-template-columns: 1fr 1.7fr; column-gap: 20px; align-items: center; }
+    #setup form > :not(.panel) { grid-column: 1; }
+    .panel { grid-column: 2; grid-row: 1 / span 4; grid-template-columns: 1fr 1fr; }
+    #info { grid-column: 1 / -1; }
+  }
 
   /* game screen */
   #game { height: 100dvh; display: flex; flex-direction: column; gap: 8px; padding: 8px; max-width: 1400px; margin: 0 auto; }
@@ -52,7 +64,8 @@
   .card div { display: grid; line-height: 1.15; min-width: 0; }
   .card b { font-size: 1.7rem; font-variant-numeric: tabular-nums; }
   .card small { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #menu { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--line); background: transparent; font-size: 1.3rem; }
+  .mid { display: flex; gap: 6px; }
+  .mid button { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--line); background: transparent; font-size: 1.3rem; }
   #bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #ffffff14; }
   #bar span { transition: width .3s; }
   #bar0 { background: #fff; } #bar1 { background: #000; box-shadow: inset 0 0 0 1px #fff6; }
@@ -79,11 +92,13 @@
 </head>
 <body>
 <main id="setup">
+  <div class="sbar">
+    <button class="icon fs" type="button" aria-label="Fullscreen" hidden>⤢</button>
+  </div>
   <form>
     <h1>Color Wars</h1>
     <p class="tag">Two players. One board. Grab the most cells.</p>
     <div class="panel">
-      <div class="lbl">Opponent</div>
       <div class="seg" role="radiogroup" aria-label="Opponent">
         <label><input type="radio" name="opp" value="ai"><span>🤖 Computer</span></label>
         <label><input type="radio" name="opp" value="human"><span>👥 Human</span></label>
@@ -93,28 +108,28 @@
         <label><input type="radio" name="level" value="1"><span>Normal</span></label>
         <label><input type="radio" name="level" value="2"><span>Hard</span></label>
       </div>
-      <div class="lbl">Cells</div>
       <div class="seg" role="radiogroup" aria-label="Cell shape">
         <label><input type="radio" name="shape" value="square"><span>⬛ Squares</span></label>
         <label><input type="radio" name="shape" value="hex"><span>⬢ Hexagons</span></label>
       </div>
-      <div class="row"><label for="w">Width</label><output id="wv"></output><input id="w" type="range" min="4" max="40"></div>
-      <div class="row"><label for="h">Height</label><output id="hv"></output><input id="h" type="range" min="4" max="40"></div>
-      <div class="row"><label for="k">Colors</label><output id="kv"></output><input id="k" type="range" min="3" max="8"></div>
-      <div class="row"><label for="c">Max same-color cluster</label><output id="cv"></output><input id="c" type="range" min="1" max="12"></div>
+      <div class="row"><label for="w">Width</label><input id="w" type="range" min="4" max="40"><output id="wv"></output></div>
+      <div class="row"><label for="h">Height</label><input id="h" type="range" min="4" max="40"><output id="hv"></output></div>
+      <div class="row"><label for="k">Colors</label><input id="k" type="range" min="3" max="8"><output id="kv"></output></div>
+      <div class="row"><label for="c" title="Largest connected same-color area on the starting board">Max cluster</label><input id="c" type="range" min="1" max="12"><output id="cv"></output></div>
       <div id="swatches"></div>
-      <p id="info"></p>
+      <p id="info"><span id="cells"></span> <button type="button" id="fit" class="link" hidden>fit to screen</button></p>
     </div>
     <button class="btn" id="start">Start game</button>
     <button class="btn ghost" id="resume" type="button" hidden>Resume current game</button>
   </form>
+  <a class="gh" href="https://github.com/RomanJuranek/color-wars" target="_blank" rel="noopener" aria-label="GitHub repository" title="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
 </main>
 
 <section id="game" hidden>
   <div id="palette2" class="palette" hidden></div>
   <div class="top">
     <div class="card" id="p0"><i class="dot"></i><div><b id="n0">1</b><small></small></div></div>
-    <button id="menu" aria-label="Menu">☰</button>
+    <div class="mid"><button id="menu" aria-label="Menu">☰</button><button class="fs" aria-label="Fullscreen" hidden>⤢</button></div>
     <div class="card right" id="p1"><i class="dot b"></i><div><b id="n1">1</b><small></small></div></div>
   </div>
   <div id="bar"><span id="bar0"></span><span id="bar1"></span></div>

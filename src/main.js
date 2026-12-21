@@ -1,4 +1,4 @@
-import { newGame, play, allowed, score } from './game.js';
+import { newGame, play, allowed, score, fitBoard } from './game.js';
 import { pickMove } from './ai.js';
 
 const PALETTE = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6'];
@@ -8,8 +8,7 @@ const KEY = 'color-wars';
 let g, dual, ai = -1; // ai: computer level (0-2) playing Player 2, or -1 for two humans
 
 // ---- setup screen -------------------------------------------------------
-const portrait = innerHeight > innerWidth;
-const cfg = { opp: 'ai', level: 1, shape: 'square', w: portrait ? 12 : 18, h: portrait ? 18 : 12, k: 6, c: 4 };
+const cfg = { opp: 'ai', level: 1, shape: 'square', w: 12, h: 12, k: 6, c: 4, manual: false }; // manual: size set by hand, not fitted to the screen
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch {}
 const radio = (name, v) => document.querySelector(`input[name=${name}][value="${v}"]`);
 const DEFAULTS = { opp: 'ai', level: 1, shape: 'square' };
@@ -21,14 +20,29 @@ function syncSetup() {
   $('levels').hidden = cfg.opp !== 'ai';
   for (const id of ['w', 'h', 'k', 'c']) $(id + 'v').textContent = cfg[id] = +$(id).value;
   $('swatches').replaceChildren(...PALETTE.slice(0, cfg.k).map(c => Object.assign(document.createElement('i'), { style: `background:${c}` })));
-  $('info').textContent = `${cfg.w} × ${cfg.h} = ${cfg.w * cfg.h} cells`;
+  $('cells').textContent = `${cfg.w} × ${cfg.h} = ${cfg.w * cfg.h} cells`;
+  $('fit').hidden = !cfg.manual;
   try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {}
 }
-document.querySelector('#setup form').oninput = syncSetup;
+// estimate the board size from this screen: the game screen minus header (~120 px) and the color palette(s)
+function fit() {
+  const dual = cfg.opp === 'human' && matchMedia('(pointer: coarse)').matches;
+  const palette = Math.min(60, innerWidth * 0.105);
+  [cfg.w, cfg.h] = fitBoard(cfg.shape, innerWidth - 16, innerHeight - 120 - palette * (dual ? 2 : 1));
+  $('w').value = cfg.w; $('h').value = cfg.h;
+}
+const refit = () => { if (!cfg.manual) { fit(); syncSetup(); } };
+document.querySelector('#setup form').oninput = e => {
+  syncSetup();
+  if (e.target.id === 'w' || e.target.id === 'h') { cfg.manual = true; syncSetup(); } else refit();
+};
+$('fit').onclick = () => { cfg.manual = false; refit(); };
+addEventListener('resize', () => !$('setup').hidden && refit());
 syncSetup();
+refit();
 
 const show = screen => { $('setup').hidden = screen !== 'setup'; $('game').hidden = screen !== 'game'; };
-const openMenu = () => { $('resume').hidden = !g || g.over; show('setup'); };
+const openMenu = () => { $('resume').hidden = !g || g.over; show('setup'); refit(); };
 
 function start() {
   ai = cfg.opp === 'ai' ? +cfg.level : -1;
@@ -118,6 +132,13 @@ $('menu').onclick = openMenu;
 $('again').onclick = () => { $('end').close(); start(); };
 $('toSetup').onclick = () => { $('end').close(); openMenu(); };
 $('view').onclick = () => $('end').close();
+// fullscreen (unsupported on iPhone Safari: the button stays hidden)
+const fsButtons = document.querySelectorAll('.fs');
+fsButtons.forEach(b => {
+  b.hidden = !document.fullscreenEnabled;
+  b.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+});
+document.onfullscreenchange = () => fsButtons.forEach(b => (b.textContent = document.fullscreenElement ? '⤡' : '⤢'));
 new ResizeObserver(() => g && render()).observe(stage);
 addEventListener('keydown', e => { // 1-8 pick a color
   if (!$('game').hidden && !$('end').open) [$('palette'), $('palette2')][dual ? g.turn : 0].children[+e.key - 1]?.click();
