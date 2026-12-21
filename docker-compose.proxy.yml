@@ -1,0 +1,14 @@
+# Optional override: join the external `proxy` network used by Nginx Proxy Manager,
+# so it can reach this container as http://color-wars:8080 (no published port needed).
+# Enable with COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml (e.g. in .env).
+services:
+  color-wars:
+    networks:
+      default:
+      proxy:
+        aliases: [color-wars]
+
+networks:
+  proxy:
+    external: true
+    name: proxy

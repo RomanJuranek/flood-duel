@@ -37,12 +37,14 @@ Builds use relative asset paths (`vite.config.js`), so `dist/` works from any UR
 
 ```sh
 docker compose up -d --build                    # http://localhost:9000 (this machine only)
-BIND=<your-LAN-IP> docker compose up -d              # share on a LAN address (or 0.0.0.0 for all interfaces)
+BIND=<your-LAN-IP> docker compose up -d         # share on a LAN address (or 0.0.0.0 for all interfaces)
 PORT=8080 docker compose up -d                  # other port
 docker compose down
 ```
 
 The image builds in two stages (Node runs the tests and `vite build`, nginx serves `dist/`). `PORT` (default 9000) and `BIND` (default 127.0.0.1) can also go in a `.env` file, see `.env.example`. The container restarts unless stopped and has a health check.
+
+Behind Nginx Proxy Manager (or another proxy on the external Docker network `proxy`): set `COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml` in `.env`, run `docker compose up -d`, then forward the proxy host to `http://color-wars:8080` (scheme http, no websockets needed) and request a Let's Encrypt certificate there.
 
 Security: the game is static files with no backend and no stored data (only settings in the browser's `localStorage`). The container runs nginx as a non-root user with a read-only filesystem, no Linux capabilities and `no-new-privileges`, and sends CSP, `nosniff` and `no-referrer` headers. It serves plain HTTP with no authentication; put a TLS reverse proxy in front before exposing it beyond a trusted network. Note that Docker-published ports bypass host firewalls such as ufw, so `BIND` is the real access control.
 
@@ -53,7 +55,7 @@ Security: the game is static files with no backend and no stored data (only sett
 - `src/*.test.js`: tests for the logic and the AI.
 - `src/main.js`: setup screen, canvas rendering, winner dialog.
 - `index.html`: markup and CSS for all screens.
-- `Dockerfile`, `docker-compose.yml`, `nginx.conf`: container stack.
+- `Dockerfile`, `docker-compose.yml`, `docker-compose.proxy.yml`, `nginx.conf`: container stack (the proxy file is an optional override).
 
 ## Not included
 

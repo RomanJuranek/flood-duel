@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.3.7] - 2026-12-21
+
+### Added
+- `docker-compose.proxy.yml`: optional override that joins the external `proxy` network so a reverse proxy can reach the container as `http://color-wars:8080`.
+
 ## [0.3.6] - 2026-12-21
 
 ### Added
