@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Color Wars</title>
+<meta name="claude:search" content="Color Wars is a two-player turn-based territory board game, similar to Flood-It. Each player starts in an opposite corner of a grid of randomly colored square or hexagonal cells and picks colors to grow their region, absorbing adjacent cells of that color, but cannot pick the color the opponent currently holds. The player with more cells wins. Board shape, size and number of colors are configurable on a setup screen.">
+<meta name="theme-color" content="#14141b">
+<style>
+  :root { --bg: #14141b; --card: #20212f; --line: #ffffff1c; --fg: #eef0ff; --dim: #9a9db8; --accent: #7c8cff; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 16px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--fg); -webkit-tap-highlight-color: transparent; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; flex: none; border: 2px solid #000; background: #fff; }
+  .dot.b { background: #000; border-color: #fff; }
+
+  /* setup screen */
+  #setup { height: 100%; overflow: auto; display: flex; padding: 20px; }
+  #setup form { margin: auto; width: min(440px, 100%); display: grid; gap: 18px; }
+  h1 { margin: 0; text-align: center; font-size: clamp(2.2rem, 9vw, 3.2rem); letter-spacing: -.02em;
+    background: linear-gradient(90deg, #e6194b, #f58231, #ffe119, #3cb44b, #42d4f4, #4363d8, #911eb4);
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .tag { margin: -12px 0 0; text-align: center; color: var(--dim); }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 14px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg label { position: relative; }
+  .seg input { position: absolute; opacity: 0; inset: 0; }
+  .seg span { display: block; text-align: center; padding: 12px 8px; border-radius: 12px; border: 2px solid var(--line); }
+  .seg input:checked + span { border-color: var(--accent); background: #7c8cff26; }
+  .seg input:focus-visible + span, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .row { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; }
+  .row output { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .row input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); height: 28px; margin: 0; }
+  #swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  #swatches i { width: 22px; height: 22px; border-radius: 6px; }
+  #info { color: var(--dim); font-size: .9rem; text-align: center; margin: -4px 0 0; }
+  .btn { border: 0; border-radius: 14px; padding: 14px 18px; font-weight: 700; font-size: 1.1rem; background: var(--accent); color: #0b0c18; }
+  .btn.ghost { background: transparent; color: var(--fg); border: 2px solid var(--line); }
+  .btn:active { transform: scale(.98); }
+
+  /* game screen */
+  #game { height: 100dvh; display: flex; flex-direction: column; gap: 8px; padding: 8px; max-width: 1400px; margin: 0 auto; }
+  .top, #bar { width: min(640px, 100%); margin: 0 auto; }
+  .top { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+  .card { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--card); border: 2px solid transparent; border-radius: 14px; min-width: 0; transition: border-color .2s, box-shadow .2s; }
+  .card.right { flex-direction: row-reverse; text-align: right; }
+  .card.active { border-color: var(--accent); box-shadow: 0 0 18px #7c8cff55; }
+  .card div { display: grid; line-height: 1.15; min-width: 0; }
+  .card b { font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+  .card small { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card:not(.active) .turn { visibility: hidden; }
+  #menu { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--line); background: transparent; font-size: 1.3rem; }
+  #bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #ffffff14; }
+  #bar span { transition: width .3s; }
+  #bar0 { background: #fff; } #bar1 { background: #000; box-shadow: inset 0 0 0 1px #fff6; }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  #board { position: absolute; inset: 0; margin: auto; border-radius: 8px; touch-action: manipulation; }
+  #palette { display: flex; justify-content: center; flex-wrap: wrap; gap: min(10px, 1.4vw); }
+  #palette button { width: min(60px, 10.5vw); aspect-ratio: 1; border-radius: 14px; border: 3px solid #0006; font-weight: 800; font-size: 1.1rem;
+    color: #fff; text-shadow: 0 1px 3px #000c; transition: transform .1s, opacity .2s; }
+  #palette button:active:not(:disabled) { transform: scale(.92); }
+  #palette button.mine { border-color: #fff; }
+  #palette button:disabled { opacity: .18; cursor: not-allowed; }
+  @media (max-height: 520px) { #palette button { width: 42px; } .card b { font-size: 1.3rem; } }
+
+  /* winner dialog */
+  dialog { border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--fg); padding: 28px 24px 22px; width: min(360px, calc(100vw - 32px)); text-align: center; animation: pop .25s ease-out; }
+  dialog::backdrop { background: #000a; backdrop-filter: blur(4px); }
+  dialog .trophy { font-size: 3.5rem; line-height: 1; }
+  dialog h2 { margin: 8px 0 0; font-size: 1.8rem; }
+  dialog .final { font-size: 2.6rem; font-weight: 800; margin: 4px 0 18px; font-variant-numeric: tabular-nums; }
+  dialog .actions { display: grid; gap: 10px; }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } }
+</style>
+</head>
+<body>
+<main id="setup">
+  <form>
+    <h1>Color Wars</h1>
+    <p class="tag">Two players. One board. Grab the most cells.</p>
+    <div class="panel">
+      <div class="seg" role="radiogroup" aria-label="Cell shape">
+        <label><input type="radio" name="shape" value="square"><span>⬛ Squares</span></label>
+        <label><input type="radio" name="shape" value="hex"><span>⬢ Hexagons</span></label>
+      </div>
+      <div class="row"><label for="w">Width</label><output id="wv"></output><input id="w" type="range" min="4" max="40"></div>
+      <div class="row"><label for="h">Height</label><output id="hv"></output><input id="h" type="range" min="4" max="40"></div>
+      <div class="row"><label for="k">Colors</label><output id="kv"></output><input id="k" type="range" min="3" max="8"></div>
+      <div id="swatches"></div>
+      <p id="info"></p>
+    </div>
+    <button class="btn" id="start">Start game</button>
+    <button class="btn ghost" id="resume" type="button" hidden>Resume current game</button>
+  </form>
+</main>
+
+<section id="game" hidden>
+  <div class="top">
+    <div class="card" id="p0"><i class="dot"></i><div><b id="n0">1</b><small class="turn">Your move</small></div></div>
+    <button id="menu" aria-label="Menu">☰</button>
+    <div class="card right" id="p1"><i class="dot b"></i><div><b id="n1">1</b><small class="turn">Your move</small></div></div>
+  </div>
+  <div id="bar"><span id="bar0"></span><span id="bar1"></span></div>
+  <div id="stage"><canvas id="board"></canvas></div>
+  <div id="palette"></div>
+</section>
+
+<dialog id="end">
+  <div class="trophy" id="trophy">🏆</div>
+  <h2 id="endTitle"></h2>
+  <div class="final" id="endScore"></div>
+  <div class="actions">
+    <button class="btn" id="again">Play again</button>
+    <button class="btn ghost" id="toSetup">Change settings</button>
+    <button class="btn ghost" id="view">View board</button>
+  </div>
+</dialog>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
