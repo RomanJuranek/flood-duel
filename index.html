@@ -25,6 +25,8 @@
   .tag { margin: -12px 0 0; text-align: center; color: var(--dim); }
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: grid; gap: 14px; }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .seg.three { grid-template-columns: repeat(3, 1fr); }
+  .lbl { color: var(--dim); font-size: .85rem; margin-bottom: -8px; }
   .seg label { position: relative; }
   .seg input { position: absolute; opacity: 0; inset: 0; }
   .seg span { display: block; text-align: center; padding: 12px 8px; border-radius: 12px; border: 2px solid var(--line); }
@@ -50,20 +52,20 @@
   .card div { display: grid; line-height: 1.15; min-width: 0; }
   .card b { font-size: 1.7rem; font-variant-numeric: tabular-nums; }
   .card small { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .card:not(.active) .turn { visibility: hidden; }
   #menu { width: 44px; height: 44px; border-radius: 12px; border: 2px solid var(--line); background: transparent; font-size: 1.3rem; }
   #bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #ffffff14; }
   #bar span { transition: width .3s; }
   #bar0 { background: #fff; } #bar1 { background: #000; box-shadow: inset 0 0 0 1px #fff6; }
   #stage { flex: 1; min-height: 0; position: relative; }
   #board { position: absolute; inset: 0; margin: auto; border-radius: 8px; touch-action: manipulation; }
-  #palette { display: flex; justify-content: center; flex-wrap: wrap; gap: min(10px, 1.4vw); }
-  #palette button { width: min(60px, 10.5vw); aspect-ratio: 1; border-radius: 14px; border: 3px solid #0006; font-weight: 800; font-size: 1.1rem;
+  .palette { display: flex; justify-content: center; flex-wrap: wrap; gap: min(10px, 1.4vw); }
+  #palette2 { transform: rotate(180deg); } /* faces the player sitting opposite */
+  .palette button { width: min(60px, 10.5vw); aspect-ratio: 1; border-radius: 14px; border: 3px solid #0006; font-weight: 800; font-size: 1.1rem;
     color: #fff; text-shadow: 0 1px 3px #000c; transition: transform .1s, opacity .2s; }
-  #palette button:active:not(:disabled) { transform: scale(.92); }
-  #palette button.mine { border-color: #fff; }
-  #palette button:disabled { opacity: .18; cursor: not-allowed; }
-  @media (max-height: 520px) { #palette button { width: 42px; } .card b { font-size: 1.3rem; } }
+  .palette button:active:not(:disabled) { transform: scale(.92); }
+  .palette button.mine { border-color: #fff; }
+  .palette button:disabled { opacity: .18; cursor: not-allowed; }
+  @media (max-height: 520px) { .palette button { width: 42px; } .card b { font-size: 1.3rem; } }
 
   /* winner dialog */
   dialog { border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--fg); padding: 28px 24px 22px; width: min(360px, calc(100vw - 32px)); text-align: center; animation: pop .25s ease-out; }
@@ -81,6 +83,17 @@
     <h1>Color Wars</h1>
     <p class="tag">Two players. One board. Grab the most cells.</p>
     <div class="panel">
+      <div class="lbl">Opponent</div>
+      <div class="seg" role="radiogroup" aria-label="Opponent">
+        <label><input type="radio" name="opp" value="ai"><span>🤖 Computer</span></label>
+        <label><input type="radio" name="opp" value="human"><span>👥 Human</span></label>
+      </div>
+      <div class="seg three" id="levels" role="radiogroup" aria-label="Difficulty">
+        <label><input type="radio" name="level" value="0"><span>Easy</span></label>
+        <label><input type="radio" name="level" value="1"><span>Normal</span></label>
+        <label><input type="radio" name="level" value="2"><span>Hard</span></label>
+      </div>
+      <div class="lbl">Cells</div>
       <div class="seg" role="radiogroup" aria-label="Cell shape">
         <label><input type="radio" name="shape" value="square"><span>⬛ Squares</span></label>
         <label><input type="radio" name="shape" value="hex"><span>⬢ Hexagons</span></label>
@@ -88,6 +101,7 @@
       <div class="row"><label for="w">Width</label><output id="wv"></output><input id="w" type="range" min="4" max="40"></div>
       <div class="row"><label for="h">Height</label><output id="hv"></output><input id="h" type="range" min="4" max="40"></div>
       <div class="row"><label for="k">Colors</label><output id="kv"></output><input id="k" type="range" min="3" max="8"></div>
+      <div class="row"><label for="c">Max same-color cluster</label><output id="cv"></output><input id="c" type="range" min="1" max="12"></div>
       <div id="swatches"></div>
       <p id="info"></p>
     </div>
@@ -97,14 +111,15 @@
 </main>
 
 <section id="game" hidden>
+  <div id="palette2" class="palette" hidden></div>
   <div class="top">
-    <div class="card" id="p0"><i class="dot"></i><div><b id="n0">1</b><small class="turn">Your move</small></div></div>
+    <div class="card" id="p0"><i class="dot"></i><div><b id="n0">1</b><small></small></div></div>
     <button id="menu" aria-label="Menu">☰</button>
-    <div class="card right" id="p1"><i class="dot b"></i><div><b id="n1">1</b><small class="turn">Your move</small></div></div>
+    <div class="card right" id="p1"><i class="dot b"></i><div><b id="n1">1</b><small></small></div></div>
   </div>
   <div id="bar"><span id="bar0"></span><span id="bar1"></span></div>
   <div id="stage"><canvas id="board"></canvas></div>
-  <div id="palette"></div>
+  <div id="palette" class="palette"></div>
 </section>
 
 <dialog id="end">

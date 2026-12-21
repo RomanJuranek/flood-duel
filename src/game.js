@@ -14,16 +14,41 @@ export function neighbors(shape, w, h, i) {
     .map(([a, b]) => b * w + a);
 }
 
-export function newGame(shape, w, h, k, color) {
-  const n = w * h;
-  color ??= Array.from({ length: n }, () => (Math.random() * k) | 0);
+// Random colouring where no same-colour connected cluster exceeds `cap` cells.
+// shortcut: with very few colours (hex + 3) no colour may fit; then the smallest cluster is taken, so cap is best-effort.
+export function genColors(shape, w, h, k, cap) {
+  const n = w * h, color = Array(n).fill(-1), root = Array.from({ length: n }, (_, i) => i), size = Array(n).fill(1);
+  const find = i => (root[i] === i ? i : (root[i] = find(root[i])));
+  for (let i = 0; i < n; i++) {
+    const near = neighbors(shape, w, h, i).filter(j => color[j] >= 0);
+    const sizes = Array.from({ length: k }, (_, c) =>
+      1 + [...new Set(near.filter(j => color[j] === c).map(find))].reduce((s, r) => s + size[r], 0));
+    const fits = sizes.flatMap((s, c) => (s <= cap ? [c] : []));
+    const pool = fits.length ? fits : [sizes.indexOf(Math.min(...sizes))];
+    const c = pool[(Math.random() * pool.length) | 0];
+    color[i] = c;
+    for (const j of near) if (color[j] === c && find(j) !== find(i)) { size[find(i)] += size[find(j)]; root[find(j)] = find(i); }
+  }
+  return color;
+}
+
+// swap: Player 1 starts bottom-right and Player 2 top-left (the player with the top palette starts on top)
+export function newGame(shape, w, h, k, color, maxCluster = 4, swap = false) {
+  const n = w * h, starts = swap ? [n - 1, 0] : [0, n - 1];
+  color ??= genColors(shape, w, h, k, maxCluster);
   const owner = Array(n).fill(-1);
-  owner[0] = 0; owner[n - 1] = 1;
-  return {
+  owner[starts[0]] = 0; owner[starts[1]] = 1;
+  const g = {
     shape, w, h, k, color, owner, turn: 0, over: false,
     adj: Array.from({ length: n }, (_, i) => neighbors(shape, w, h, i)),
-    cur: [color[0], color[n - 1]], // each player's current region colour
+    cur: [color[starts[0]], color[starts[1]]], // each player's current region colour
+    seen: {}, // how often each (colours, turn) position occurred since the last capture
   };
+  // a start cell owns the same-coloured cells connected to it
+  flood(g, 0, g.cur[0], true);
+  flood(g, 1, g.cur[1], true);
+  g.seen[g.cur + ',0'] = 1;
+  return g;
 }
 
 // Colour p's region c and absorb every connected free c-cell; returns how many were absorbed.
@@ -45,10 +70,15 @@ const canGain = (g, p) =>
 
 export function play(g, c) {
   if (g.over || !allowed(g, c)) return false;
-  flood(g, g.turn, c, true);
+  const gain = flood(g, g.turn, c, true);
   g.cur[g.turn] = c;
   g.turn = 1 - g.turn;
-  // over when the board is full or nobody can gain anything any more
-  g.over = !canGain(g, 0) && !canGain(g, 1);
+  if (gain) g.seen = {};
+  const key = g.cur + ',' + g.turn;
+  g.seen[key] = (g.seen[key] ?? 0) + 1;
+  const [a, b] = score(g);
+  g.over = 2 * Math.max(a, b) > g.owner.length // majority: the rest cannot change the winner
+    || g.seen[key] >= 3                         // same position 3 times without a capture: stalemate
+    || (!canGain(g, 0) && !canGain(g, 1));      // nobody can capture anything any more
   return true;
 }

@@ -2,6 +2,35 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.3.4] - 2026-12-21
+
+### Fixed
+- In the two-sided touch layout the player with the top palette (Player 2) now starts in the top corner, and Player 1 in the bottom one.
+
+## [0.3.3] - 2026-12-21
+
+### Added
+- Two humans on a touch device: a second, upside-down color palette at the top of the screen for the player sitting opposite. Each palette is active only on its player's turn.
+
+## [0.3.2] - 2026-12-21
+
+### Fixed
+- Hard computer sometimes passed (re-picked its own color) although it could capture cells. Normal and hard now always capture when a capture is available.
+
+## [0.3.1] - 2026-12-21
+
+### Fixed
+- Game could go on although the result was already decided, or loop forever when both players only pass. It now also ends when a player owns more than half of the board, or when the same position occurs three times without a capture.
+
+## [0.3.0] - 2026-12-21
+
+### Added
+- Computer opponent (easy, normal, hard), selectable on the setup screen; the computer plays Player 2.
+- "Max same-color cluster" setting: the initial board is generated so no connected same-color area exceeds it.
+
+### Fixed
+- A start cell now owns the same-colored cells connected to it from the beginning.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

@@ -1,22 +1,25 @@
 import { newGame, play, allowed, score } from './game.js';
+import { pickMove } from './ai.js';
 
 const PALETTE = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6'];
 const $ = id => document.getElementById(id);
 const canvas = $('board'), ctx = canvas.getContext('2d'), stage = $('stage');
 const KEY = 'color-wars';
-let g;
+let g, dual, ai = -1; // ai: computer level (0-2) playing Player 2, or -1 for two humans
 
 // ---- setup screen -------------------------------------------------------
 const portrait = innerHeight > innerWidth;
-const cfg = { shape: 'square', w: portrait ? 12 : 18, h: portrait ? 18 : 12, k: 6 };
+const cfg = { opp: 'ai', level: 1, shape: 'square', w: portrait ? 12 : 18, h: portrait ? 18 : 12, k: 6, c: 4 };
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch {}
-if (!['square', 'hex'].includes(cfg.shape)) cfg.shape = 'square';
-document.querySelector(`input[name=shape][value=${cfg.shape}]`).checked = true;
-for (const id of ['w', 'h', 'k']) $(id).value = cfg[id];
+const radio = (name, v) => document.querySelector(`input[name=${name}][value="${v}"]`);
+const DEFAULTS = { opp: 'ai', level: 1, shape: 'square' };
+for (const name in DEFAULTS) (radio(name, cfg[name]) ?? radio(name, DEFAULTS[name])).checked = true;
+for (const id of ['w', 'h', 'k', 'c']) $(id).value = cfg[id];
 
 function syncSetup() {
-  cfg.shape = document.querySelector('input[name=shape]:checked').value;
-  for (const id of ['w', 'h', 'k']) $(id + 'v').textContent = cfg[id] = +$(id).value;
+  for (const name in DEFAULTS) cfg[name] = document.querySelector(`input[name=${name}]:checked`).value;
+  $('levels').hidden = cfg.opp !== 'ai';
+  for (const id of ['w', 'h', 'k', 'c']) $(id + 'v').textContent = cfg[id] = +$(id).value;
   $('swatches').replaceChildren(...PALETTE.slice(0, cfg.k).map(c => Object.assign(document.createElement('i'), { style: `background:${c}` })));
   $('info').textContent = `${cfg.w} × ${cfg.h} = ${cfg.w * cfg.h} cells`;
   try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {}
@@ -28,15 +31,31 @@ const show = screen => { $('setup').hidden = screen !== 'setup'; $('game').hidde
 const openMenu = () => { $('resume').hidden = !g || g.over; show('setup'); };
 
 function start() {
-  g = newGame(cfg.shape, cfg.w, cfg.h, cfg.k);
-  $('palette').replaceChildren(...PALETTE.slice(0, g.k).map((col, c) => {
+  ai = cfg.opp === 'ai' ? +cfg.level : -1;
+  // two humans on a touch device: a second, upside-down palette for the player sitting opposite
+  dual = ai < 0 && matchMedia('(pointer: coarse)').matches;
+  g = newGame(cfg.shape, cfg.w, cfg.h, cfg.k, undefined, cfg.c, dual);
+  $('palette2').hidden = !dual;
+  for (const el of [$('palette'), $('palette2')]) el.replaceChildren(...PALETTE.slice(0, g.k).map((col, c) => {
     const b = document.createElement('button');
     b.type = 'button'; b.style.background = col; b.textContent = c + 1; b.ariaLabel = 'Color ' + (c + 1);
-    b.onclick = () => { if (play(g, c)) { render(); g.over && finish(); } };
+    b.onclick = () => { if (play(g, c)) { render(); g.over ? finish() : nextMove(); } };
     return b;
   }));
   show('game');
   render();
+  nextMove();
+}
+
+function nextMove() { // let the computer answer after a short pause
+  if (g.over || ai < 0 || g.turn !== 1) return;
+  const cur = g;
+  setTimeout(() => {
+    if (g !== cur || g.over || g.turn !== 1 || $('game').hidden) return; // resume re-triggers it
+    play(g, pickMove(g, ai));
+    render();
+    g.over ? finish() : nextMove();
+  }, 600);
 }
 
 // ---- game screen --------------------------------------------------------
@@ -72,30 +91,34 @@ function render() {
   s.forEach((v, p) => {
     $('n' + p).textContent = v;
     $('bar' + p).style.width = (v / n) * 100 + '%';
-    $('p' + p).classList.toggle('active', !g.over && g.turn === p);
+    const active = !g.over && g.turn === p;
+    $('p' + p).classList.toggle('active', active);
+    $('p' + p).querySelector('small').textContent = active ? (ai >= 0 && p ? 'Thinking…' : 'Your move') : name(p);
   });
-  [...$('palette').children].forEach((btn, c) => {
-    btn.disabled = g.over || !allowed(g, c);
-    btn.classList.toggle('mine', g.cur[g.turn] === c);
-  });
+  [$('palette'), $('palette2')].forEach((el, p) => [...el.children].forEach((btn, c) => {
+    btn.disabled = g.over || !allowed(g, c) || (dual ? g.turn !== p : ai >= 0 && g.turn === 1);
+    btn.classList.toggle('mine', g.cur[dual ? p : g.turn] === c);
+  }));
 }
+
+const name = p => (ai >= 0 ? ['You', 'Computer'] : ['Player 1', 'Player 2'])[p];
 
 // ---- winner dialog ------------------------------------------------------
 function finish() {
   const [a, b] = score(g), done = g;
-  $('trophy').textContent = a === b ? '🤝' : '🏆';
-  $('endTitle').textContent = a === b ? "It's a draw!" : `Player ${a > b ? 1 : 2} wins!`;
+  $('trophy').textContent = a === b ? '🤝' : ai >= 0 && a < b ? '🤖' : '🏆';
+  $('endTitle').textContent = a === b ? "It's a draw!" : ai >= 0 ? (a > b ? 'You win!' : 'Computer wins!') : `Player ${a > b ? 1 : 2} wins!`;
   $('endScore').textContent = `${a} : ${b}`;
   setTimeout(() => g === done && $('end').showModal(), 500); // let the last move be seen
 }
 
 $('setup').querySelector('form').onsubmit = e => { e.preventDefault(); start(); };
-$('resume').onclick = () => { show('game'); render(); };
+$('resume').onclick = () => { show('game'); render(); nextMove(); };
 $('menu').onclick = openMenu;
 $('again').onclick = () => { $('end').close(); start(); };
 $('toSetup').onclick = () => { $('end').close(); openMenu(); };
 $('view').onclick = () => $('end').close();
 new ResizeObserver(() => g && render()).observe(stage);
 addEventListener('keydown', e => { // 1-8 pick a color
-  if (!$('game').hidden && !$('end').open) $('palette').children[+e.key - 1]?.click();
+  if (!$('game').hidden && !$('end').open) [$('palette'), $('palette2')][dual ? g.turn : 0].children[+e.key - 1]?.click();
 });

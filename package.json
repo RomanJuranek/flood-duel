@@ -5,10 +5,10 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test src/game.test.js"
+    "test": "node --test \"src/*.test.js\""
   },
   "devDependencies": {
     "vite": "^8.4.4"
   },
-  "version": "0.2.0"
+  "version": "0.3.4"
 }

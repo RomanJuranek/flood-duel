@@ -13,3 +13,42 @@ test('flood, forbidden colour, game end', () => {
 test('hex interior cell has 6 neighbours', () => {
   for (const y of [1, 2]) assert.equal(neighbors('hex', 5, 5, y * 5 + 2).length, 6);
 });
+
+test('start cell owns its same-coloured neighbours', () => {
+  const g = newGame('square', 4, 1, 3, [0, 0, 1, 2]);
+  assert.deepEqual(score(g), [2, 1]);
+});
+
+test('generated clusters respect the cap', () => {
+  for (const shape of ['square', 'hex']) for (const cap of [2, 3, 5]) {
+    const { color, adj } = newGame(shape, 30, 30, 5, undefined, cap);
+    const seen = new Set();
+    color.forEach((c, i) => {
+      if (seen.has(i)) return;
+      const q = [i]; seen.add(i);
+      for (let j = 0; j < q.length; j++) for (const nb of adj[q[j]]) if (!seen.has(nb) && color[nb] === c) { seen.add(nb); q.push(nb); }
+      assert.ok(q.length <= cap, `${shape} cluster ${q.length} > ${cap}`);
+    });
+  }
+});
+
+test('game ends as soon as a player has a majority', () => {
+  const g = newGame('square', 9, 1, 5, [0, 1, 2, 3, 4, 4, 4, 4, 4]); // Player 2 starts with 5 of 9
+  play(g, 1);
+  assert.equal(g.over, true);
+  assert.ok(score(g).reduce((a, b) => a + b) < 9); // free cells remain
+});
+
+test('game ends on a stalemate when players keep passing', () => {
+  // Player 1 is blocked (colour 1 is held by Player 2); Player 2 could capture (colour 2) but just passes
+  const g = newGame('square', 6, 1, 4, [0, 1, 3, 3, 2, 1]);
+  for (const c of [0, 1, 0]) { play(g, c); assert.equal(g.over, false); }
+  play(g, 1);
+  assert.equal(g.over, true);
+});
+
+test('swap puts Player 1 bottom-right and Player 2 top-left', () => {
+  const g = newGame('square', 4, 1, 3, [0, 1, 1, 2], 4, true);
+  assert.deepEqual([g.owner[3], g.owner[0]], [0, 1]);
+  assert.deepEqual(g.cur, [2, 0]);
+});
