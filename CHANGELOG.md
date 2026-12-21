@@ -2,6 +2,13 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.3.6] - 2026-12-21
+
+### Added
+- Docker Compose stack: multi-stage image (tests and build in Node, served by unprivileged nginx), configurable `PORT` and `BIND` (default localhost only), health check.
+- Container hardening: non-root, read-only filesystem, all capabilities dropped, `no-new-privileges`, security headers (CSP, nosniff, no-referrer).
+- `vite.config.js` with relative base, so no `--base` flag is needed.
+
 ## [0.3.5] - 2026-12-21
 
 ### Added

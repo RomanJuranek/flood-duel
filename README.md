@@ -31,12 +31,20 @@ npm test          # game-logic tests (node:test)
 npm run build     # production build into dist/
 ```
 
-To serve a build on a LAN address (static files, relative asset paths):
+Builds use relative asset paths (`vite.config.js`), so `dist/` works from any URL path or static host.
+
+## Docker
 
 ```sh
-npx vite build --base=./
-npx vite preview --host <your-LAN-IP> --port 9000
+docker compose up -d --build                    # http://localhost:9000 (this machine only)
+BIND=<your-LAN-IP> docker compose up -d              # share on a LAN address (or 0.0.0.0 for all interfaces)
+PORT=8080 docker compose up -d                  # other port
+docker compose down
 ```
+
+The image builds in two stages (Node runs the tests and `vite build`, nginx serves `dist/`). `PORT` (default 9000) and `BIND` (default 127.0.0.1) can also go in a `.env` file, see `.env.example`. The container restarts unless stopped and has a health check.
+
+Security: the game is static files with no backend and no stored data (only settings in the browser's `localStorage`). The container runs nginx as a non-root user with a read-only filesystem, no Linux capabilities and `no-new-privileges`, and sends CSP, `nosniff` and `no-referrer` headers. It serves plain HTTP with no authentication; put a TLS reverse proxy in front before exposing it beyond a trusted network. Note that Docker-published ports bypass host firewalls such as ufw, so `BIND` is the real access control.
 
 ## Layout
 
@@ -45,6 +53,7 @@ npx vite preview --host <your-LAN-IP> --port 9000
 - `src/*.test.js`: tests for the logic and the AI.
 - `src/main.js`: setup screen, canvas rendering, winner dialog.
 - `index.html`: markup and CSS for all screens.
+- `Dockerfile`, `docker-compose.yml`, `nginx.conf`: container stack.
 
 ## Not included
 

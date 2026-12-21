@@ -1,0 +1,16 @@
+services:
+  color-wars:
+    build: .
+    restart: unless-stopped
+    ports:
+      # localhost only by default; BIND=0.0.0.0 or a LAN address to share it
+      - "${BIND:-127.0.0.1}:${PORT:-9000}:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
