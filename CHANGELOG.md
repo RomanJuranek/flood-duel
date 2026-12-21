@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.3.8] - 2026-12-21
+
+### Added
+- App version (from `package.json`) shown next to the GitHub icon on the setup screen.
+
 ## [0.3.7] - 2026-12-21
 
 ### Added
