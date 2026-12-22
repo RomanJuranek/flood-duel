@@ -1,5 +1,6 @@
 import { newGame, play, allowed, score, fitBoard } from './game.js';
 import { pickMove } from './ai.js';
+import { cellCount, dims } from './tilings.js';
 
 const PALETTE = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6'];
 const $ = id => document.getElementById(id);
@@ -9,19 +10,22 @@ $('ver').textContent = 'v' + __APP_VERSION__; // injected from package.json at b
 let g, dual, ai = -1; // ai: computer level (0-2) playing Player 2, or -1 for two humans
 
 // ---- setup screen -------------------------------------------------------
-const cfg = { opp: 'ai', level: 1, shape: 'square', w: 12, h: 12, k: 6, c: 4, p: 4, manual: false }; // manual: size set by hand, not fitted to the screen
+const cfg = { opp: 'ai', level: 1, shape: 'square', w: 12, h: 12, k: 6, c: 4, p: 0, manual: false }; // manual: size set by hand, not fitted to the screen
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch {}
 const radio = (name, v) => document.querySelector(`input[name=${name}][value="${v}"]`);
-const DEFAULTS = { opp: 'ai', level: 1, shape: 'square' };
+const DEFAULTS = { opp: 'ai', level: 1 };
+$('shape').value = cfg.shape; $('shape').value ||= 'square'; // an unknown saved shape falls back to squares
 for (const name in DEFAULTS) (radio(name, cfg[name]) ?? radio(name, DEFAULTS[name])).checked = true;
 for (const id of ['w', 'h', 'k', 'c', 'p']) $(id).value = cfg[id];
 
 function syncSetup() {
   for (const name in DEFAULTS) cfg[name] = document.querySelector(`input[name=${name}]:checked`).value;
+  cfg.shape = $('shape').value;
   $('levels').hidden = cfg.opp !== 'ai';
   for (const id of ['w', 'h', 'k', 'c', 'p']) $(id + 'v').textContent = cfg[id] = +$(id).value;
   $('swatches').replaceChildren(...PALETTE.slice(0, cfg.k).map(c => Object.assign(document.createElement('i'), { style: `background:${c}` })));
-  $('cells').textContent = `${cfg.w} × ${cfg.h} = ${cfg.w * cfg.h} cells`;
+  const [cw, ch] = dims(cfg.shape, cfg.w, cfg.h);
+  $('cells').textContent = `${cw} × ${ch} · ${cfg.shape === 'penrose' ? '≈ ' : ''}${cellCount(cfg.shape, cfg.w, cfg.h)} cells`;
   $('fit').hidden = !cfg.manual;
   try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {}
 }
@@ -75,27 +79,23 @@ function nextMove() { // let the computer answer after a short pause
 
 // ---- game screen --------------------------------------------------------
 function render() {
-  const { shape, w, h } = g, hex = shape === 'hex';
+  const { cells, cen, rad, box: [x0, y0, x1, y1] } = g;
   const dpr = devicePixelRatio || 1, aw = stage.clientWidth * dpr, ah = stage.clientHeight * dpr;
   if (!aw || !ah) return; // screen hidden
-  const r = hex ? Math.min(aw / (Math.sqrt(3) * (w + 0.5)), ah / (1.5 * h + 0.5)) : Math.min(aw / w, ah / h) / 2;
-  const cw = hex ? Math.sqrt(3) * r : 2 * r;
-  canvas.width = Math.ceil(hex ? cw * (w + 0.5) : cw * w);
-  canvas.height = Math.ceil(hex ? r * (1.5 * h + 0.5) : cw * h);
+  const sc = Math.min(aw / (x1 - x0), ah / (y1 - y0)); // px per unit
+  canvas.width = Math.ceil((x1 - x0) * sc);
+  canvas.height = Math.ceil((y1 - y0) * sc);
   canvas.style.width = canvas.width / dpr + 'px';
   canvas.style.height = canvas.height / dpr + 'px';
-  ctx.lineWidth = Math.max(1, r * 0.07);
+  ctx.lineWidth = Math.max(1, Math.min(...rad) * sc * 0.07);
   g.color.forEach((c, i) => {
-    const x = i % w, y = (i / w) | 0;
-    const cx = hex ? cw * (x + 0.5 + 0.5 * (y & 1)) : cw * (x + 0.5);
-    const cy = hex ? r * (1 + 1.5 * y) : cw * (y + 0.5);
     ctx.beginPath();
-    if (hex) for (let a = 0; a < 6; a++) ctx.lineTo(cx + r * Math.cos(Math.PI / 6 + a * Math.PI / 3), cy + r * Math.sin(Math.PI / 6 + a * Math.PI / 3));
-    else ctx.rect(cx - r, cy - r, cw, cw);
+    cells[i].forEach(([x, y], j) => ctx[j ? 'lineTo' : 'moveTo']((x - x0) * sc, (y - y0) * sc));
     ctx.closePath();
     ctx.fillStyle = PALETTE[c]; ctx.fill();
     ctx.strokeStyle = '#14141b'; ctx.stroke();
-    const o = g.owner[i], v = g.weight[i]; // v > 1: prize cell, shows its points
+    const cx = (cen[i][0] - x0) * sc, cy = (cen[i][1] - y0) * sc, r = rad[i] * sc; // r: room inside the cell
+    const o = g.owner[i], v = g.weight[i]; // v > 1: bonus cell, shows its points
     if (o >= 0) {
       ctx.beginPath(); ctx.arc(cx, cy, r * (v > 1 ? 0.6 : 0.3), 0, 7);
       ctx.fillStyle = o ? '#000' : '#fff'; ctx.fill();

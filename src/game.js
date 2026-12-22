@@ -1,26 +1,13 @@
 // Pure game logic: no DOM. owner[i] is -1 (free), 0 or 1; color[i] is 0..k-1.
-const DIRS = {
-  square: [[[1, 0], [-1, 0], [0, -1], [0, 1]]],
-  // odd-r offset hex grid: neighbours depend on row parity
-  hex: [[[1, 0], [-1, 0], [-1, -1], [0, -1], [-1, 1], [0, 1]],
-        [[1, 0], [-1, 0], [0, -1], [1, -1], [0, 1], [1, 1]]],
-};
-
-export function neighbors(shape, w, h, i) {
-  const x = i % w, y = (i / w) | 0;
-  const d = DIRS[shape][shape === 'hex' ? y & 1 : 0];
-  return d.map(([dx, dy]) => [x + dx, y + dy])
-    .filter(([a, b]) => a >= 0 && b >= 0 && a < w && b < h)
-    .map(([a, b]) => b * w + a);
-}
+import { tiling } from './tilings.js';
 
 // Random colouring where no same-colour connected cluster exceeds `cap` cells.
 // shortcut: with very few colours (hex + 3) no colour may fit; then the smallest cluster is taken, so cap is best-effort.
-export function genColors(shape, w, h, k, cap) {
-  const n = w * h, color = Array(n).fill(-1), root = Array.from({ length: n }, (_, i) => i), size = Array(n).fill(1);
+export function genColors(adj, k, cap) {
+  const n = adj.length, color = Array(n).fill(-1), root = Array.from({ length: n }, (_, i) => i), size = Array(n).fill(1);
   const find = i => (root[i] === i ? i : (root[i] = find(root[i])));
   for (let i = 0; i < n; i++) {
-    const near = neighbors(shape, w, h, i).filter(j => color[j] >= 0);
+    const near = adj[i].filter(j => color[j] >= 0);
     const sizes = Array.from({ length: k }, (_, c) =>
       1 + [...new Set(near.filter(j => color[j] === c).map(find))].reduce((s, r) => s + size[r], 0));
     const fits = sizes.flatMap((s, c) => (s <= cap ? [c] : []));
@@ -32,17 +19,20 @@ export function genColors(shape, w, h, k, cap) {
   return color;
 }
 
+// w x h is the size asked for; the tiling decides the real cell count (see dims).
 // swap: Player 1 starts bottom-right and Player 2 top-left (the player with the top palette starts on top)
 // prizes: how many cells are worth more than 1 point (see addPrizes)
 export function newGame(shape, w, h, k, color, maxCluster = 4, swap = false, prizes = 0) {
-  const n = w * h, starts = swap ? [n - 1, 0] : [0, n - 1];
-  color ??= genColors(shape, w, h, k, maxCluster);
+  const board = tiling(shape, w, h), { adj, cen } = board, n = adj.length;
+  // the starts are the cells furthest apart along the diagonal: top-left and bottom-right
+  const diag = cen.map(([x, y]) => x + y), tl = diag.indexOf(Math.min(...diag)), br = diag.indexOf(Math.max(...diag));
+  const starts = swap ? [br, tl] : [tl, br];
+  color ??= genColors(adj, k, maxCluster);
   const owner = Array(n).fill(-1);
   owner[starts[0]] = 0; owner[starts[1]] = 1;
   const g = {
-    shape, w, h, k, color, owner, turn: 0, over: false,
+    shape, w, h, k, color, owner, turn: 0, over: false, starts, ...board,
     weight: Array(n).fill(1), total: n, // points per cell, and their sum
-    adj: Array.from({ length: n }, (_, i) => neighbors(shape, w, h, i)),
     cur: [color[starts[0]], color[starts[1]]], // each player's current region colour
     seen: {}, // how often each (colours, turn) position occurred since the last capture
   };
@@ -56,18 +46,25 @@ export function newGame(shape, w, h, k, color, maxCluster = 4, swap = false, pri
 
 // Prize cells are placed in point-mirrored pairs so neither start is favoured, and are worth 2-5 points:
 // the further from the nearest start (in steps), the more.
-// shortcut: on hex boards the mirror is only approximate (row parity), and distance ignores colours; fine for fairness by eye.
+// shortcut: the mirror is the cell nearest to the reflected centroid, so it is exact on symmetric boards and only close on irregular ones.
 function addPrizes(g, starts, prizes) {
   const n = g.owner.length, dist = Array(n).fill(-1), q = [...starts];
   starts.forEach(s => (dist[s] = 0));
   for (let j = 0; j < q.length; j++)
     for (const nb of g.adj[q[j]]) if (dist[nb] < 0) { dist[nb] = dist[q[j]] + 1; q.push(nb); }
   const dmax = dist[q[q.length - 1]] || 1;
+  const [x0, y0, x1, y1] = g.box;
+  g.mirror = g.cen.map(([x, y]) => { // nearest cell to the point reflection of this one through the board centre
+    let best = 0, bd = Infinity;
+    g.cen.forEach(([a, b], j) => { const d = (a - (x0 + x1 - x)) ** 2 + (b - (y0 + y1 - y)) ** 2; if (d < bd) { bd = d; best = j; } });
+    return best;
+  });
   const free = [];
-  for (let i = 0; i < n >> 1; i++) if (g.owner[i] < 0 && g.owner[n - 1 - i] < 0) free.push(i);
+  const big = 0.4 * Math.max(...g.rad); // a number would be unreadable in the small cells of a mixed tiling
+  for (let i = 0; i < n; i++) { const m = g.mirror[i]; if (i < m && g.mirror[m] === i && g.owner[i] < 0 && g.owner[m] < 0 && g.rad[i] >= big && g.rad[m] >= big) free.push(i); }
   for (let p = 0; p < prizes >> 1 && free.length; p++) {
     const i = free.splice((Math.random() * free.length) | 0, 1)[0];
-    g.weight[i] = g.weight[n - 1 - i] = 2 + Math.round(3 * dist[i] / dmax);
+    g.weight[i] = g.weight[g.mirror[i]] = 2 + Math.round(3 * dist[i] / dmax);
   }
   g.total = g.weight.reduce((a, b) => a + b);
 }
@@ -109,7 +106,8 @@ export function play(g, c) {
 
 // Board size that fills an aw x ah px area with comfortable cells (pitch >= 28 px, ~11 cells across the short side).
 export function fitBoard(shape, aw, ah) {
-  const p = Math.max(28, Math.min(aw, ah) / 11), r = p / Math.sqrt(3); // p: cell pitch, r: hex radius
-  const [w, h] = shape === 'hex' ? [aw / p - 0.5, (ah / r - 0.5) / 1.5] : [aw / p, ah / p];
+  const p = Math.max(28, Math.min(aw, ah) / 11), r = p / Math.sqrt(3), t = 1.6 * p, m = 1.9 * p; // p: cell pitch, r: hex radius, t: triangle side, m: lattice pitch of the mixed tilings (small cells stay readable)
+  const [w, h] = { hex: [aw / p - 0.5, (ah / r - 0.5) / 1.5], triangle: [2 * aw / t - 1, ah / (t * Math.sqrt(3) / 2)],
+    octagon: [aw / m, ah / m], penrose: [aw / (1.1 * p), ah / (1.1 * p)], trihex: [aw / m - 0.5, ah / (m * Math.sqrt(3) / 2)] }[shape] ?? [aw / p, ah / p];
   return [w, h].map(v => Math.min(40, Math.max(4, Math.floor(v))));
 }

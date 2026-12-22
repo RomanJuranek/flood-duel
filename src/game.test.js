@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, play, score, neighbors, fitBoard } from './game.js';
+import { newGame, play, score, fitBoard } from './game.js';
 
 test('flood, forbidden colour, game end', () => {
   const g = newGame('square', 4, 1, 3, [0, 1, 1, 2]);
@@ -10,8 +10,43 @@ test('flood, forbidden colour, game end', () => {
   assert.equal(g.over, true);
 });
 
-test('hex interior cell has 6 neighbours', () => {
-  for (const y of [1, 2]) assert.equal(neighbors('hex', 5, 5, y * 5 + 2).length, 6);
+test('interior cells have 4 / 6 / 3 neighbours; adjacency is symmetric', () => {
+  const deg = { square: 4, hex: 6, triangle: 3, octagon: 8, trihex: 6 }; // the interior cell is an octagon / hexagon in the mixed tilings
+  for (const shape in deg) {
+    const { adj, w } = newGame(shape, 7, 8, 4); // 7 + 8 is odd, so no extra triangle row
+    adj.forEach((nb, i) => nb.forEach(j => assert.ok(adj[j].includes(i), `${shape}: ${i} -> ${j} is not mutual`)));
+    assert.equal(adj[3 * w + 3].length, deg[shape], shape);
+  }
+});
+
+test('mixed tilings: small squares touch 4 octagons, every triangle touches 3 squares', () => {
+  const o = newGame('octagon', 6, 5, 4);
+  o.cells.forEach((poly, i) => poly.length === 4 && assert.equal(o.adj[i].length, 4));
+  const t = newGame('trihex', 6, 6, 4);
+  assert.ok(t.cells.some(p => p.length === 3));
+  t.cells.forEach((poly, i) => poly.length === 3 && assert.equal(t.adj[i].length, 3));
+});
+
+test('penrose: unit rhombi in two shapes, and every interior cell touches exactly 4 others', () => {
+  const g = newGame('penrose', 16, 12, 4), [x0, y0, x1, y1] = g.box, areas = new Set();
+  g.cells.forEach((poly, i) => {
+    assert.equal(poly.length, 4);
+    poly.forEach((p, j) => assert.ok(Math.abs(Math.hypot(p[0] - poly[(j + 1) % 4][0], p[1] - poly[(j + 1) % 4][1]) - 1) < 1e-6, 'side is not 1'));
+    areas.add(Math.abs((poly[1][0] - poly[0][0]) * (poly[3][1] - poly[0][1]) - (poly[1][1] - poly[0][1]) * (poly[3][0] - poly[0][0])).toFixed(2));
+    const [x, y] = g.cen[i];
+    if (x > x0 + 3 && x < x1 - 3 && y > y0 + 3 && y < y1 - 3) assert.equal(g.adj[i].length, 4);
+    g.adj[i].forEach(j => assert.ok(g.adj[j].includes(i)));
+  });
+  assert.deepEqual([...areas].sort(), ['0.59', '0.95']); // thin and thick rhombus
+});
+
+test('both start cells have the same number of neighbours, also for an even width + height', () => {
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex']) for (const [w, h] of [[7, 8], [8, 8], [9, 7], [12, 12]]) {
+    if (shape === 'hex' && h % 2) continue; // known: with an odd number of hex rows the corners differ (2 vs 3 neighbours)
+    const { adj, starts } = newGame(shape, w, h, 5);
+    const [a, b] = starts.map(i => adj[i].length);
+    assert.equal(a, b, `${shape} ${w}x${h}`);
+  }
 });
 
 test('start cell owns its same-coloured neighbours', () => {
@@ -20,7 +55,7 @@ test('start cell owns its same-coloured neighbours', () => {
 });
 
 test('generated clusters respect the cap', () => {
-  for (const shape of ['square', 'hex']) for (const cap of [2, 3, 5]) {
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose']) for (const cap of [2, 3, 5]) {
     const { color, adj } = newGame(shape, 30, 30, 5, undefined, cap);
     const seen = new Set();
     color.forEach((c, i) => {
@@ -60,6 +95,10 @@ test('fitBoard sizes the board to the screen', () => {
   assert.deepEqual(fitBoard('square', 374, 619), [11, 18]);
   assert.deepEqual(fitBoard('hex', 374, 619), [10, 20]);
   assert.deepEqual(fitBoard('square', 100, 100), [4, 4]);
+  for (const shape of ['triangle', 'octagon', 'trihex', 'penrose']) {
+    const [fw, fh] = fitBoard(shape, 374, 619);
+    assert.ok(fw >= 4 && fh >= 4 && fw <= 40 && fh <= 40, shape);
+  }
 });
 
 test('game ends when a player is walled in, even if the other can still gain', () => {
@@ -70,15 +109,17 @@ test('game ends when a player is walled in, even if the other can still gain', (
 });
 
 test('prize cells: mirrored pairs worth 2-5, counted in score and majority', () => {
-  for (const shape of ['square', 'hex']) {
-    const g = newGame(shape, 9, 9, 5, undefined, 4, false, 6), n = 81;
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose']) {
+    const g = newGame(shape, 9, 10, 5, undefined, 4, false, 6);
     const prizes = g.weight.flatMap((v, i) => (v > 1 ? [i] : []));
-    assert.equal(prizes.length, 6);
+    assert.ok(prizes.length <= 6 && prizes.length >= (shape === 'penrose' ? 2 : 6)); // no point symmetry on a Penrose patch, so fewer mirrored pairs are found
     for (const i of prizes) {
       assert.ok(g.weight[i] >= 2 && g.weight[i] <= 5 && g.owner[i] < 0);
-      assert.equal(g.weight[n - 1 - i], g.weight[i]);
+      assert.equal(g.weight[g.mirror[i]], g.weight[i]);
+      assert.equal(g.mirror[g.mirror[i]], i);
+      assert.ok(g.rad[i] >= 0.4 * Math.max(...g.rad), 'prize in a tiny cell');
     }
-    assert.equal(g.total, n + g.weight.reduce((a, v) => a + v - 1, 0));
+    assert.equal(g.total, g.owner.length + g.weight.reduce((a, v) => a + v - 1, 0));
   }
   const g = newGame('square', 4, 1, 3, [0, 1, 1, 2]);
   g.weight = [1, 1, 3, 1]; g.total = 6; // the free cell 2 is a 3-point prize
