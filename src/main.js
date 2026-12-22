@@ -4,7 +4,7 @@ import { pickMove } from './ai.js';
 const PALETTE = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6'];
 const $ = id => document.getElementById(id);
 const canvas = $('board'), ctx = canvas.getContext('2d'), stage = $('stage');
-const KEY = 'color-wars';
+const KEY = 'flood-duel';
 $('ver').textContent = 'v' + __APP_VERSION__; // injected from package.json at build time
 let g, dual, ai = -1; // ai: computer level (0-2) playing Player 2, or -1 for two humans
 

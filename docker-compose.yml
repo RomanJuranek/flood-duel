@@ -1,5 +1,6 @@
+name: flood-duel
 services:
-  color-wars:
+  flood-duel:
     build: .
     restart: unless-stopped
     ports:

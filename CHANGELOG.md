@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.3.9] - 2026-12-22
+
+### Changed
+- Renamed the game from Color Wars to Flood Duel (title, package, compose service/project, GitHub link). Saved settings reset once because the storage key changed.
+
 ## [0.3.8] - 2026-12-21
 
 ### Added

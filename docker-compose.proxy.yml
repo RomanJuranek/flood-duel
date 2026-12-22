@@ -1,12 +1,12 @@
 # Optional override: join the external `proxy` network used by Nginx Proxy Manager,
-# so it can reach this container as http://color-wars:8080 (no published port needed).
+# so it can reach this container as http://flood-duel:8080 (no published port needed).
 # Enable with COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml (e.g. in .env).
 services:
-  color-wars:
+  flood-duel:
     networks:
       default:
       proxy:
-        aliases: [color-wars]
+        aliases: [flood-duel]
 
 networks:
   proxy:

@@ -1,4 +1,4 @@
-# Color Wars
+# Flood Duel
 
 A two-player territory game (against the computer or a friend on the same screen) for the browser, a remake of an old Windows Phone game (similar in spirit to Flood-It). Plain JavaScript, canvas rendering, built with Vite.
 
@@ -44,7 +44,7 @@ docker compose down
 
 The image builds in two stages (Node runs the tests and `vite build`, nginx serves `dist/`). `PORT` (default 9000) and `BIND` (default 127.0.0.1) can also go in a `.env` file, see `.env.example`. The container restarts unless stopped and has a health check.
 
-Behind Nginx Proxy Manager (or another proxy on the external Docker network `proxy`): set `COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml` in `.env`, run `docker compose up -d`, then forward the proxy host to `http://color-wars:8080` (scheme http, no websockets needed) and request a Let's Encrypt certificate there.
+Behind Nginx Proxy Manager (or another proxy on the external Docker network `proxy`): set `COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml` in `.env`, run `docker compose up -d`, then forward the proxy host to `http://flood-duel:8080` (scheme http, no websockets needed) and request a Let's Encrypt certificate there.
 
 Security: the game is static files with no backend and no stored data (only settings in the browser's `localStorage`). The container runs nginx as a non-root user with a read-only filesystem, no Linux capabilities and `no-new-privileges`, and sends CSP, `nosniff` and `no-referrer` headers. It serves plain HTTP with no authentication; put a TLS reverse proxy in front before exposing it beyond a trusted network. Note that Docker-published ports bypass host firewalls such as ufw, so `BIND` is the real access control.
 
