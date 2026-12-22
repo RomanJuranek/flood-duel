@@ -9,17 +9,17 @@ $('ver').textContent = 'v' + __APP_VERSION__; // injected from package.json at b
 let g, dual, ai = -1; // ai: computer level (0-2) playing Player 2, or -1 for two humans
 
 // ---- setup screen -------------------------------------------------------
-const cfg = { opp: 'ai', level: 1, shape: 'square', w: 12, h: 12, k: 6, c: 4, manual: false }; // manual: size set by hand, not fitted to the screen
+const cfg = { opp: 'ai', level: 1, shape: 'square', w: 12, h: 12, k: 6, c: 4, p: 4, manual: false }; // manual: size set by hand, not fitted to the screen
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch {}
 const radio = (name, v) => document.querySelector(`input[name=${name}][value="${v}"]`);
 const DEFAULTS = { opp: 'ai', level: 1, shape: 'square' };
 for (const name in DEFAULTS) (radio(name, cfg[name]) ?? radio(name, DEFAULTS[name])).checked = true;
-for (const id of ['w', 'h', 'k', 'c']) $(id).value = cfg[id];
+for (const id of ['w', 'h', 'k', 'c', 'p']) $(id).value = cfg[id];
 
 function syncSetup() {
   for (const name in DEFAULTS) cfg[name] = document.querySelector(`input[name=${name}]:checked`).value;
   $('levels').hidden = cfg.opp !== 'ai';
-  for (const id of ['w', 'h', 'k', 'c']) $(id + 'v').textContent = cfg[id] = +$(id).value;
+  for (const id of ['w', 'h', 'k', 'c', 'p']) $(id + 'v').textContent = cfg[id] = +$(id).value;
   $('swatches').replaceChildren(...PALETTE.slice(0, cfg.k).map(c => Object.assign(document.createElement('i'), { style: `background:${c}` })));
   $('cells').textContent = `${cfg.w} × ${cfg.h} = ${cfg.w * cfg.h} cells`;
   $('fit').hidden = !cfg.manual;
@@ -49,7 +49,7 @@ function start() {
   ai = cfg.opp === 'ai' ? +cfg.level : -1;
   // two humans on a touch device: a second, upside-down palette for the player sitting opposite
   dual = ai < 0 && matchMedia('(pointer: coarse)').matches;
-  g = newGame(cfg.shape, cfg.w, cfg.h, cfg.k, undefined, cfg.c, dual);
+  g = newGame(cfg.shape, cfg.w, cfg.h, cfg.k, undefined, cfg.c, dual, cfg.p);
   $('palette2').hidden = !dual;
   for (const el of [$('palette'), $('palette2')]) el.replaceChildren(...PALETTE.slice(0, g.k).map((col, c) => {
     const b = document.createElement('button');
@@ -95,14 +95,23 @@ function render() {
     ctx.closePath();
     ctx.fillStyle = PALETTE[c]; ctx.fill();
     ctx.strokeStyle = '#14141b'; ctx.stroke();
-    const o = g.owner[i];
+    const o = g.owner[i], v = g.weight[i]; // v > 1: prize cell, shows its points
     if (o >= 0) {
-      ctx.beginPath(); ctx.arc(cx, cy, r * 0.3, 0, 7);
+      ctx.beginPath(); ctx.arc(cx, cy, r * (v > 1 ? 0.6 : 0.3), 0, 7);
       ctx.fillStyle = o ? '#000' : '#fff'; ctx.fill();
       ctx.strokeStyle = o ? '#fff' : '#000'; ctx.stroke();
     }
+    if (v > 1) {
+      ctx.save();
+      ctx.font = `bold ${r * (o >= 0 ? 0.8 : 1.1)}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      const m = ctx.measureText(v), tx = cx + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, ty = cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2; // centre the ink, not the em box
+      ctx.lineWidth = r * 0.25; ctx.strokeStyle = '#000'; ctx.lineJoin = 'round';
+      if (o < 0) ctx.strokeText(v, tx, ty);
+      ctx.fillStyle = o === 0 ? '#000' : '#fff'; ctx.fillText(v, tx, ty);
+      ctx.restore();
+    }
   });
-  const s = score(g), n = w * h;
+  const s = score(g), n = g.total;
   s.forEach((v, p) => {
     $('n' + p).textContent = v;
     $('bar' + p).style.width = (v / n) * 100 + '%';

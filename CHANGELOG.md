@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.4.0] - 2026-12-22
+
+### Added
+- Prize cells: mirrored pairs of cells worth 2-5 points (more the further from the start corners), shown as numbers. A "Prizes" slider on the setup screen sets how many (0 = off). Scores, the winner and the majority rule count points; the computer plays for them unchanged.
+
 ## [0.3.9] - 2026-12-22
 
 ### Changed

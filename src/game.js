@@ -33,13 +33,15 @@ export function genColors(shape, w, h, k, cap) {
 }
 
 // swap: Player 1 starts bottom-right and Player 2 top-left (the player with the top palette starts on top)
-export function newGame(shape, w, h, k, color, maxCluster = 4, swap = false) {
+// prizes: how many cells are worth more than 1 point (see addPrizes)
+export function newGame(shape, w, h, k, color, maxCluster = 4, swap = false, prizes = 0) {
   const n = w * h, starts = swap ? [n - 1, 0] : [0, n - 1];
   color ??= genColors(shape, w, h, k, maxCluster);
   const owner = Array(n).fill(-1);
   owner[starts[0]] = 0; owner[starts[1]] = 1;
   const g = {
     shape, w, h, k, color, owner, turn: 0, over: false,
+    weight: Array(n).fill(1), total: n, // points per cell, and their sum
     adj: Array.from({ length: n }, (_, i) => neighbors(shape, w, h, i)),
     cur: [color[starts[0]], color[starts[1]]], // each player's current region colour
     seen: {}, // how often each (colours, turn) position occurred since the last capture
@@ -48,7 +50,26 @@ export function newGame(shape, w, h, k, color, maxCluster = 4, swap = false) {
   flood(g, 0, g.cur[0], true);
   flood(g, 1, g.cur[1], true);
   g.seen[g.cur + ',0'] = 1;
+  addPrizes(g, starts, prizes);
   return g;
+}
+
+// Prize cells are placed in point-mirrored pairs so neither start is favoured, and are worth 2-5 points:
+// the further from the nearest start (in steps), the more.
+// shortcut: on hex boards the mirror is only approximate (row parity), and distance ignores colours; fine for fairness by eye.
+function addPrizes(g, starts, prizes) {
+  const n = g.owner.length, dist = Array(n).fill(-1), q = [...starts];
+  starts.forEach(s => (dist[s] = 0));
+  for (let j = 0; j < q.length; j++)
+    for (const nb of g.adj[q[j]]) if (dist[nb] < 0) { dist[nb] = dist[q[j]] + 1; q.push(nb); }
+  const dmax = dist[q[q.length - 1]] || 1;
+  const free = [];
+  for (let i = 0; i < n >> 1; i++) if (g.owner[i] < 0 && g.owner[n - 1 - i] < 0) free.push(i);
+  for (let p = 0; p < prizes >> 1 && free.length; p++) {
+    const i = free.splice((Math.random() * free.length) | 0, 1)[0];
+    g.weight[i] = g.weight[n - 1 - i] = 2 + Math.round(3 * dist[i] / dmax);
+  }
+  g.total = g.weight.reduce((a, b) => a + b);
 }
 
 // Colour p's region c and absorb every connected free c-cell; returns how many were absorbed.
@@ -63,7 +84,7 @@ function flood(g, p, c, apply) {
 }
 
 export const allowed = (g, c) => c !== g.cur[1 - g.turn];
-export const score = g => [0, 1].map(p => g.owner.filter(o => o === p).length);
+export const score = g => g.owner.reduce((s, o, i) => { if (o >= 0) s[o] += g.weight[i]; return s; }, [0, 0]);
 
 const canGain = (g, p) =>
   Array.from({ length: g.k }, (_, c) => c).some(c => c !== g.cur[1 - p] && flood(g, p, c, false) > 0);
@@ -77,7 +98,7 @@ export function play(g, c) {
   const key = g.cur + ',' + g.turn;
   g.seen[key] = (g.seen[key] ?? 0) + 1;
   const [a, b] = score(g);
-  g.over = 2 * Math.max(a, b) > g.owner.length // majority: the rest cannot change the winner
+  g.over = 2 * Math.max(a, b) > g.total // majority: the rest cannot change the winner
     || g.seen[key] >= 3                         // same position 3 times without a capture: stalemate
     || (!canGain(g, 0) && !canGain(g, 1));      // nobody can capture anything any more
   return true;

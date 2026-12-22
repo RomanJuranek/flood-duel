@@ -58,3 +58,21 @@ test('fitBoard sizes the board to the screen', () => {
   assert.deepEqual(fitBoard('hex', 374, 619), [10, 20]);
   assert.deepEqual(fitBoard('square', 100, 100), [4, 4]);
 });
+
+test('prize cells: mirrored pairs worth 2-5, counted in score and majority', () => {
+  for (const shape of ['square', 'hex']) {
+    const g = newGame(shape, 9, 9, 5, undefined, 4, false, 6), n = 81;
+    const prizes = g.weight.flatMap((v, i) => (v > 1 ? [i] : []));
+    assert.equal(prizes.length, 6);
+    for (const i of prizes) {
+      assert.ok(g.weight[i] >= 2 && g.weight[i] <= 5 && g.owner[i] < 0);
+      assert.equal(g.weight[n - 1 - i], g.weight[i]);
+    }
+    assert.equal(g.total, n + g.weight.reduce((a, v) => a + v - 1, 0));
+  }
+  const g = newGame('square', 4, 1, 3, [0, 1, 1, 2]);
+  g.weight = [1, 1, 3, 1]; g.total = 6; // the free cell 2 is a 3-point prize
+  play(g, 1);
+  assert.deepEqual(score(g), [5, 1]);
+  assert.equal(g.over, true);
+});
