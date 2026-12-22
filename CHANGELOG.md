@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.5.1] - 2026-12-22
+
+### Fixed
+- The shape dropdown on the setup screen was white text on a white background in WebKit browsers (Safari, WebKitGTK); it now has its own dark styling.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
