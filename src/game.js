@@ -97,10 +97,9 @@ export function play(g, c) {
   if (gain) g.seen = {};
   const key = g.cur + ',' + g.turn;
   g.seen[key] = (g.seen[key] ?? 0) + 1;
-  const [a, b] = score(g);
-  g.over = 2 * Math.max(a, b) > g.total // majority: the rest cannot change the winner
-    || g.seen[key] >= 3                         // same position 3 times without a capture: stalemate
-    || (!canGain(g, 0) && !canGain(g, 1));      // nobody can capture anything any more
+  // play on even after a majority: the remaining points still change the final score
+  g.over = !canGain(g, 0) && !canGain(g, 1) // nobody can capture anything any more
+    || g.seen[key] >= 3;                    // same position 3 times without a capture: stalemate guard against endless passing
   return true;
 }
 

@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.4.1] - 2026-12-22
+
+### Changed
+- The game no longer ends when a player reaches a majority; it ends when neither player can gain any more points (the three-fold repetition guard stays).
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

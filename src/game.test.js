@@ -32,11 +32,14 @@ test('generated clusters respect the cap', () => {
   }
 });
 
-test('game ends as soon as a player has a majority', () => {
+test('game goes on after a majority and ends only when nobody can gain', () => {
   const g = newGame('square', 9, 1, 5, [0, 1, 2, 3, 4, 4, 4, 4, 4]); // Player 2 starts with 5 of 9
   play(g, 1);
+  play(g, 3);
+  assert.equal(g.over, false); // Player 2 already has a majority, cells 2 and the rest are still up for grabs
+  play(g, 2);
   assert.equal(g.over, true);
-  assert.ok(score(g).reduce((a, b) => a + b) < 9); // free cells remain
+  assert.deepEqual(score(g), [3, 6]);
 });
 
 test('game ends on a stalemate when players keep passing', () => {
