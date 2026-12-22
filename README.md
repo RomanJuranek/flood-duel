@@ -4,7 +4,7 @@ A two-player territory game (against the computer or a friend on the same screen
 
 ## Rules
 
-- The board is a grid of randomly colored cells (squares or hexagons). No same-color connected cluster is larger than a configurable maximum (default 4).
+- The board is a grid of randomly colored cells (squares, hexagons, triangles, the mixed tilings octagons + squares and hexagons + squares + triangles, or a never-repeating Penrose rhombus tiling). No same-color connected cluster is larger than a configurable maximum (default 4).
 - Player 1 starts in the top-left corner, Player 2 in the bottom-right (reversed when two humans use the two-sided touch layout, so the player with the top palette starts at the top). A start cell owns the same-colored cells connected to it. White dots mark Player 1's cells, black dots mark Player 2's.
 - On your turn pick a color. Your whole region becomes that color and absorbs every free cell of that color connected to it.
 - You cannot pick the color your opponent currently holds.
@@ -16,10 +16,10 @@ A two-player territory game (against the computer or a friend on the same screen
 | Option | Range |
 |--------|-------|
 | Opponent | computer (easy / normal / hard) or human |
-| Cell shape | squares / hexagons |
+| Cell shape | squares / hexagons / triangles / octagons + squares / hexagons + squares + triangles / Penrose rhombi (a triangle board gets one extra row when width + height is even, the last one when the height is odd, so both corners are alike). For the mixed tilings width × height counts the large cells; the setup screen shows the real cell count. Penrose is a fresh random patch every game, so its count is approximate and the two start corners are only roughly equal |
 | Width, height | 4–40; by default estimated from the screen of each client ("fit to screen" restores it after a manual change) |
 | Colors | 3–8 |
-| Max same-color cluster | 1–12 (best effort with few colors, e.g. hexagons with 3) |
+| Max same-color cluster | 1–12 (best effort with few colors, e.g. hexagons or triangles with 3) |
 
 In two-human games on touch devices a second, upside-down palette appears at the top for the opposite player. Settings are remembered in `localStorage`. During a game, keys `1`–`8` pick a color.
 

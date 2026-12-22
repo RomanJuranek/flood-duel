@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flood Duel</title>
-<meta name="claude:search" content="Flood Duel is a two-player turn-based territory board game, similar to Flood-It. Each player starts in an opposite corner of a grid of randomly colored square or hexagonal cells and picks colors to grow their region, absorbing adjacent cells of that color, but cannot pick the color the opponent currently holds. The player with more cells wins. Board shape, size and number of colors are configurable on a setup screen.">
+<meta name="claude:search" content="Flood Duel is a two-player turn-based territory board game, similar to Flood-It. Each player starts in an opposite corner of a grid of randomly colored square, hexagonal or triangular cells and picks colors to grow their region, absorbing adjacent cells of that color, but cannot pick the color the opponent currently holds. The player with more cells wins. Board shape, size and number of colors are configurable on a setup screen.">
 <meta name="theme-color" content="#14141b">
 <style>
   :root { --bg: #14141b; --card: #20212f; --line: #ffffff1c; --fg: #eef0ff; --dim: #9a9db8; --accent: #7c8cff; }
@@ -32,6 +32,8 @@
   .panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: clamp(10px, 1.8vh, 16px); display: grid; gap: clamp(6px, 1.4vh, 12px); }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .seg.three { grid-template-columns: repeat(3, 1fr); }
+  select { width: 100%; font: inherit; color: var(--fg); background: transparent; border: 2px solid var(--line); border-radius: 12px; padding: clamp(6px, 1.4vh, 11px) 8px; }
+  select option { background: var(--card); }
   .seg label { position: relative; }
   .seg input { position: absolute; opacity: 0; inset: 0; }
   .seg span { display: block; text-align: center; padding: clamp(6px, 1.4vh, 11px) 8px; border-radius: 12px; border: 2px solid var(--line); }
@@ -110,10 +112,14 @@
         <label><input type="radio" name="level" value="1"><span>Normal</span></label>
         <label><input type="radio" name="level" value="2"><span>Hard</span></label>
       </div>
-      <div class="seg" role="radiogroup" aria-label="Cell shape">
-        <label><input type="radio" name="shape" value="square"><span>⬛ Squares</span></label>
-        <label><input type="radio" name="shape" value="hex"><span>⬢ Hexagons</span></label>
-      </div>
+      <select id="shape" aria-label="Cell shape">
+        <option value="square">⬛ Squares</option>
+        <option value="hex">⬢ Hexagons</option>
+        <option value="triangle">▲ Triangles</option>
+        <option value="octagon">Octagons + squares</option>
+        <option value="penrose">Penrose rhombi (never repeating)</option>
+        <option value="trihex">Hexagons + squares + triangles</option>
+      </select>
       <div class="row"><label for="w">Width</label><input id="w" type="range" min="4" max="40"><output id="wv"></output></div>
       <div class="row"><label for="h">Height</label><input id="h" type="range" min="4" max="40"><output id="hv"></output></div>
       <div class="row"><label for="k">Colors</label><input id="k" type="range" min="3" max="8"><output id="kv"></output></div>
