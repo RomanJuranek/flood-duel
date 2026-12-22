@@ -1,6 +1,6 @@
 # Optional override: join the external `proxy` network used by Nginx Proxy Manager,
 # so it can reach this container as http://flood-duel:8080 (no published port needed).
-# Enable with COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml (e.g. in .env).
+# Enable with PROXY=1 (e.g. in .env); scripts/deploy.sh then adds this file.
 services:
   flood-duel:
     networks:

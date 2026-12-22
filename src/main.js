@@ -154,3 +154,5 @@ new ResizeObserver(() => g && render()).observe(stage);
 addEventListener('keydown', e => { // 1-8 pick a color
   if (!$('game').hidden && !$('end').open) [$('palette'), $('palette2')][dual ? g.turn : 0].children[+e.key - 1]?.click();
 });
+
+if (window.__TAURI_INTERNALS__) import('./native.js'); // desktop (Tauri) build only: quit button, Esc, window fullscreen

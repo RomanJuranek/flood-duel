@@ -37,26 +37,41 @@ Builds use relative asset paths (`vite.config.js`), so `dist/` works from any UR
 ## Docker
 
 ```sh
-docker compose up -d --build                    # http://localhost:9000 (this machine only)
-BIND=<your-LAN-IP> docker compose up -d         # share on a LAN address (or 0.0.0.0 for all interfaces)
-PORT=8080 docker compose up -d                  # other port
-docker compose down
+scripts/deploy.sh                               # build and (re)start: http://localhost:9000 (this machine only)
+BIND=<your-LAN-IP> scripts/deploy.sh            # share on a LAN address (or 0.0.0.0 for all interfaces)
+PORT=8080 scripts/deploy.sh                     # other port
+docker compose -p flood-duel -f docker/docker-compose.yml down
 ```
 
-The image builds in two stages (Node runs the tests and `vite build`, nginx serves `dist/`). `PORT` (default 9000) and `BIND` (default 127.0.0.1) can also go in a `.env` file, see `.env.example`. The container restarts unless stopped and has a health check.
+The image builds in two stages (Node runs the tests and `vite build`, nginx serves `dist/`). `PORT` (default 9000) and `BIND` (default 127.0.0.1) can also go in a `.env` file in the repo root, see `.env.example` (variables set in the environment win over `.env`). `PROJECT` names the compose project (default `flood-duel`), so a second copy can run next to the first: `PROJECT=flood-duel-test PORT=9001 scripts/deploy.sh`. The container restarts unless stopped and has a health check.
 
-Behind Nginx Proxy Manager (or another proxy on the external Docker network `proxy`): set `COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml` in `.env`, run `docker compose up -d`, then forward the proxy host to `http://flood-duel:8080` (scheme http, no websockets needed) and request a Let's Encrypt certificate there.
+Behind Nginx Proxy Manager (or another proxy on the external Docker network `proxy`): set `PROXY=1` in `.env`, run `scripts/deploy.sh`, then forward the proxy host to `http://flood-duel:8080` (scheme http, no websockets needed) and request a Let's Encrypt certificate there.
 
 Security: the game is static files with no backend and no stored data (only settings in the browser's `localStorage`). The container runs nginx as a non-root user with a read-only filesystem, no Linux capabilities and `no-new-privileges`, and sends CSP, `nosniff` and `no-referrer` headers. It serves plain HTTP with no authentication; put a TLS reverse proxy in front before exposing it beyond a trusted network. Note that Docker-published ports bypass host firewalls such as ufw, so `BIND` is the real access control.
 
+## Desktop apps
+
+The same game as a small native app ([Tauri](https://tauri.app), system WebView). It starts fullscreen and has a quit button (Esc asks first). Everything is built in Docker, so nothing is installed on the host:
+
+```sh
+scripts/build-native.sh [linux|windows|appimage|all]    # results in dist-native/
+```
+
+- `linux`: a 3 MB binary that needs the system WebKitGTK (`libwebkit2gtk-4.1`).
+- `windows`: `flood-duel.exe` plus `WebView2Loader.dll`, which must stay next to it. It needs the WebView2 runtime (preinstalled on current Windows 10/11).
+- `appimage`: about 93 MB with WebKitGTK and GTK bundled. It still expects `libfribidi` and `libasound` from the system, which any desktop has.
+
 ## Layout
 
-- `src/game.js`: pure game logic (grid neighbours, flood fill, turn and end rules), no DOM.
+- `src/game.js`: pure game logic (flood fill, turn and end rules, bonus cells), no DOM.
+- `src/tilings.js`: board shapes as polygon lists; adjacency is derived from shared edges.
 - `src/ai.js`: computer opponent (easy: random, normal: best immediate gain, hard: 3-ply lookahead). Normal and hard never pass while they can capture.
 - `src/*.test.js`: tests for the logic and the AI.
-- `src/main.js`: setup screen, canvas rendering, winner dialog.
+- `src/main.js`: setup screen, canvas rendering, winner dialog. `src/native.js`: quit button, Esc and window fullscreen, loaded only inside the desktop app.
 - `index.html`: markup and CSS for all screens.
-- `Dockerfile`, `docker-compose.yml`, `docker-compose.proxy.yml`, `nginx.conf`: container stack (the proxy file is an optional override).
+- `docker/`: web image (`Dockerfile`, `nginx.conf`), compose files (`docker-compose.proxy.yml` is an optional override) and `tauri/` (one Dockerfile per desktop target).
+- `scripts/`: `deploy.sh` (web stack) and `build-native.sh` (desktop apps).
+- `src-tauri/`: the Tauri app (Rust shell, window config, icons).
 
 ## Not included
 
