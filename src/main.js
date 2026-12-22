@@ -10,7 +10,7 @@ $('ver').textContent = 'v' + __APP_VERSION__; // injected from package.json at b
 let g, dual, ai = -1; // ai: computer level (0-2) playing Player 2, or -1 for two humans
 
 // ---- setup screen -------------------------------------------------------
-const cfg = { opp: 'ai', level: 1, shape: 'square', w: 12, h: 12, k: 6, c: 4, p: 4, manual: false }; // manual: size set by hand, not fitted to the screen
+const cfg = { opp: 'ai', level: 1, shape: 'square', w: 12, h: 12, k: 6, c: 4, p: 0, manual: false }; // manual: size set by hand, not fitted to the screen
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch {}
 const radio = (name, v) => document.querySelector(`input[name=${name}][value="${v}"]`);
 const DEFAULTS = { opp: 'ai', level: 1 };
@@ -95,7 +95,7 @@ function render() {
     ctx.fillStyle = PALETTE[c]; ctx.fill();
     ctx.strokeStyle = '#14141b'; ctx.stroke();
     const cx = (cen[i][0] - x0) * sc, cy = (cen[i][1] - y0) * sc, r = rad[i] * sc; // r: room inside the cell
-    const o = g.owner[i], v = g.weight[i]; // v > 1: prize cell, shows its points
+    const o = g.owner[i], v = g.weight[i]; // v > 1: bonus cell, shows its points
     if (o >= 0) {
       ctx.beginPath(); ctx.arc(cx, cy, r * (v > 1 ? 0.6 : 0.3), 0, 7);
       ctx.fillStyle = o ? '#000' : '#fff'; ctx.fill();

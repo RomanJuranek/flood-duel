@@ -9,9 +9,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow 
 - The shape picker is a dropdown, and the setup screen shows the real cell count.
 
 ### Changed
-- Boards are now lists of polygons (`src/tilings.js`): adjacency comes from shared edges, start cells are the top-left and bottom-right cells, prizes are mirrored through the board centre, and one generic renderer draws any shape. A new tiling only needs a polygon generator.
-- Prizes are only placed in cells big enough to show their number.
-- Known limits: a triangle board gets an extra row when width + height is even, and a trihex board when the height is odd, so both corners are alike. Penrose has no point symmetry, so its corners and prizes are only roughly fair.
+- Boards are now lists of polygons (`src/tilings.js`): adjacency comes from shared edges, start cells are the top-left and bottom-right cells, bonus cells are mirrored through the board centre, and one generic renderer draws any shape. A new tiling only needs a polygon generator.
+- Prize cells are renamed bonuses (the "Bonuses" slider) and are off by default; they are only placed in cells big enough to show their number.
+- Known limits: a triangle board gets an extra row when width + height is even, and a trihex board when the height is odd, so both corners are alike. Penrose has no point symmetry, so its corners and bonuses are only roughly fair.
 
 ## [0.4.3] - 2026-12-22
 
