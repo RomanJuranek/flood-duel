@@ -115,6 +115,7 @@ function render() {
   s.forEach((v, p) => {
     $('n' + p).textContent = v;
     $('bar' + p).style.width = (v / n) * 100 + '%';
+    $('p' + p).classList.toggle('ahead', 2 * v > n);
     const active = !g.over && g.turn === p;
     $('p' + p).classList.toggle('active', active);
     $('p' + p).querySelector('small').textContent = active ? (ai >= 0 && p ? 'Thinking…' : 'Your move') : name(p);

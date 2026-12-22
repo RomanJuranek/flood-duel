@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.4.2] - 2026-12-22
+
+### Added
+- A player's panel gets a gold tint once they hold more than half of the points (a sure win, the game may still go on).
+
 ## [0.4.1] - 2026-12-22
 
 ### Changed

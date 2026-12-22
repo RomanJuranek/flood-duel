@@ -61,6 +61,8 @@
   .card { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--card); border: 2px solid transparent; border-radius: 14px; min-width: 0; transition: border-color .2s, box-shadow .2s; }
   .card.right { flex-direction: row-reverse; text-align: right; }
   .card.active { border-color: var(--accent); box-shadow: 0 0 18px #7c8cff55; }
+  .card.ahead { background-image: linear-gradient(#ffd54a22, #ffd54a22); } /* more than half the points: sure winner */
+  .card.ahead b { color: #ffd54a; }
   .card div { display: grid; line-height: 1.15; min-width: 0; }
   .card b { font-size: 1.7rem; font-variant-numeric: tabular-nums; }
   .card small { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
