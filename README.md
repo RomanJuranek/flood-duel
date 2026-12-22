@@ -8,7 +8,7 @@ A two-player territory game (against the computer or a friend on the same screen
 - Player 1 starts in the top-left corner, Player 2 in the bottom-right (reversed when two humans use the two-sided touch layout, so the player with the top palette starts at the top). A start cell owns the same-colored cells connected to it. White dots mark Player 1's cells, black dots mark Player 2's.
 - On your turn pick a color. Your whole region becomes that color and absorbs every free cell of that color connected to it.
 - You cannot pick the color your opponent currently holds.
-- The game ends only when neither player can gain any more points (or, as a guard against endless passing, when the same position repeats three times without a capture). A player who already has more than half of the points keeps playing: the rest can still change the final score. Whoever owns more points wins.
+- The game ends when either player's region has no free cell next to it any more (it can never grow again), when neither player can gain because of each other's colors, or, as a guard against endless passing, when the same position repeats three times without a capture. Having more than half of the points does not end the game: the rest can still change the final score. Whoever owns more points wins.
 - Prize cells (a number on the cell) are worth 2-5 points instead of 1: the further from the start corners, the more. They come in mirrored pairs so neither side is favoured; the number of prizes is set on the setup screen (0 turns them off). The computer values them like any other cell.
 
 ## Setup screen

@@ -62,6 +62,13 @@ test('fitBoard sizes the board to the screen', () => {
   assert.deepEqual(fitBoard('square', 100, 100), [4, 4]);
 });
 
+test('game ends when a player is walled in, even if the other can still gain', () => {
+  const g = newGame('square', 4, 1, 3, [0, 1, 2, 1]);
+  g.color = [0, 2, 0, 1]; g.owner = [0, -1, 0, 1]; // Player 2 (cell 3) is enclosed; Player 1 could still take cell 1 with colour 2
+  assert.equal(play(g, 0), true);
+  assert.equal(g.over, true);
+});
+
 test('prize cells: mirrored pairs worth 2-5, counted in score and majority', () => {
   for (const shape of ['square', 'hex']) {
     const g = newGame(shape, 9, 9, 5, undefined, 4, false, 6), n = 81;

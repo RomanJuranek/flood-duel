@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.4.3] - 2026-12-22
+
+### Fixed
+- The game now also ends when one player is walled in and can never gain again, even if the other player could still capture free cells.
+
 ## [0.4.2] - 2026-12-22
 
 ### Added

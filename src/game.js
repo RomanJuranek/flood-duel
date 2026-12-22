@@ -89,6 +89,9 @@ export const score = g => g.owner.reduce((s, o, i) => { if (o >= 0) s[o] += g.we
 const canGain = (g, p) =>
   Array.from({ length: g.k }, (_, c) => c).some(c => c !== g.cur[1 - p] && flood(g, p, c, false) > 0);
 
+// Owned cells never become free again, so a region with no free neighbour can never grow.
+const stuck = (g, p) => !g.owner.some((o, i) => o === p && g.adj[i].some(j => g.owner[j] < 0));
+
 export function play(g, c) {
   if (g.over || !allowed(g, c)) return false;
   const gain = flood(g, g.turn, c, true);
@@ -98,8 +101,9 @@ export function play(g, c) {
   const key = g.cur + ',' + g.turn;
   g.seen[key] = (g.seen[key] ?? 0) + 1;
   // play on even after a majority: the remaining points still change the final score
-  g.over = !canGain(g, 0) && !canGain(g, 1) // nobody can capture anything any more
-    || g.seen[key] >= 3;                    // same position 3 times without a capture: stalemate guard against endless passing
+  g.over = stuck(g, 0) || stuck(g, 1)        // a player can never gain again
+    || (!canGain(g, 0) && !canGain(g, 1))    // both are blocked by each other's colours
+    || g.seen[key] >= 3;                     // same position 3 times without a capture: stalemate guard against endless passing
   return true;
 }
 
