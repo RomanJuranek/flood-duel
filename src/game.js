@@ -27,19 +27,25 @@ export function newGame(shape, w, h, k, color, maxCluster = 4, swap = false, pri
   // the starts are the cells furthest apart along the diagonal: top-left and bottom-right
   const diag = cen.map(([x, y]) => x + y), tl = diag.indexOf(Math.min(...diag)), br = diag.indexOf(Math.max(...diag));
   const starts = swap ? [br, tl] : [tl, br];
-  color ??= genColors(adj, k, maxCluster);
-  const owner = Array(n).fill(-1);
-  owner[starts[0]] = 0; owner[starts[1]] = 1;
-  const g = {
-    shape, w, h, k, color, owner, turn: 0, over: false, starts, ...board,
-    weight: Array(n).fill(1), total: n, // points per cell, and their sum
-    cur: [color[starts[0]], color[starts[1]]], // each player's current region colour
-    seen: {}, // how often each (colours, turn) position occurred since the last capture
+  const make = color => {
+    const owner = Array(n).fill(-1);
+    owner[starts[0]] = 0; owner[starts[1]] = 1;
+    const g = {
+      shape, w, h, k, color, owner, turn: 0, over: false, starts, ...board,
+      weight: Array(n).fill(1), total: n, // points per cell, and their sum
+      cur: [color[starts[0]], color[starts[1]]], // each player's current region colour
+      seen: {}, // how often each (colours, turn) position occurred since the last capture
+    };
+    // a start cell owns the same-coloured cells connected to it
+    flood(g, 0, g.cur[0], true);
+    flood(g, 1, g.cur[1], true);
+    g.seen[g.cur + ',0'] = 1;
+    return g;
   };
-  // a start cell owns the same-coloured cells connected to it
-  flood(g, 0, g.cur[0], true);
-  flood(g, 1, g.cur[1], true);
-  g.seen[g.cur + ',0'] = 1;
+  let g = make(color ?? genColors(adj, k, maxCluster));
+  // a random board can open with a player boxed in by the opponent's colour: draw again (not for a given board)
+  // shortcut: gives up after 50 draws, which only matters for 3 colours on a tiny board
+  for (let t = 0; !color && t < 50 && !(canGain(g, 0) && canGain(g, 1)); t++) g = make(genColors(adj, k, maxCluster));
   addPrizes(g, starts, prizes);
   return g;
 }
@@ -98,7 +104,9 @@ export function play(g, c) {
   const key = g.cur + ',' + g.turn;
   g.seen[key] = (g.seen[key] ?? 0) + 1;
   // play on even after a majority: the remaining points still change the final score
-  g.over = stuck(g, 0) || stuck(g, 1)        // a player can never gain again
+  const walled = [0, 1].find(p => stuck(g, p)); // this player can never gain again
+  if (walled !== undefined) g.owner.forEach((o, i) => o < 0 && (g.owner[i] = 1 - walled)); // the other can still reach every free cell
+  g.over = walled !== undefined
     || (!canGain(g, 0) && !canGain(g, 1))    // both are blocked by each other's colours
     || g.seen[key] >= 3;                     // same position 3 times without a capture: stalemate guard against endless passing
   return true;

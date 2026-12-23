@@ -106,6 +106,17 @@ test('game ends when a player is walled in, even if the other can still gain', (
   g.color = [0, 2, 0, 1]; g.owner = [0, -1, 0, 1]; // Player 2 (cell 3) is enclosed; Player 1 could still take cell 1 with colour 2
   assert.equal(play(g, 0), true);
   assert.equal(g.over, true);
+  assert.deepEqual(score(g), [3, 1]); // the free cell goes to the player who is not walled in
+});
+
+test('a random board never opens with a player boxed in by the opponent colour', () => {
+  for (let i = 0; i < 300; i++) {
+    const g = newGame('square', 3, 3, 3);
+    for (const p of [0, 1]) { // some free neighbour of p's region has a colour p may pick
+      const open = g.owner.some((o, c) => o === p && g.adj[c].some(j => g.owner[j] < 0 && g.color[j] !== g.cur[1 - p]));
+      assert.ok(open, 'player ' + p + ' is boxed in at the start');
+    }
+  }
 });
 
 test('prize cells: mirrored pairs worth 2-5, counted in score and majority', () => {
