@@ -1,3 +1,8 @@
 node_modules
 dist
 .git
+src-tauri/target
+dist-native
+.env
+docker/tauri
+scripts

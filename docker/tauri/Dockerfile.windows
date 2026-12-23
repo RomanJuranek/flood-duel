@@ -1,0 +1,19 @@
+# Windows desktop exe (Tauri), cross-compiled from Linux with MinGW. Build with scripts/build-native.sh windows.
+# The exe needs the WebView2 runtime on the target machine (preinstalled on current Windows 10/11) and WebView2Loader.dll next to it.
+FROM rust:1-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64-posix g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 \
+ && update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix \
+ && update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix \
+ && rm -rf /var/lib/apt/lists/*
+RUN rustup target add x86_64-pc-windows-gnu
+COPY --from=node:24-bookworm-slim /usr/local/ /usr/local/
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/src-tauri/target \
+    cd src-tauri && cargo build --release --target x86_64-pc-windows-gnu --features tauri/custom-protocol \
+ && cp target/x86_64-pc-windows-gnu/release/app.exe /usr/local/bin/flood-duel.exe \
+ && cp "$(find /usr/local/cargo/registry target -name WebView2Loader.dll -path '*x64*' | head -1)" /usr/local/bin/ # the exe loads this DLL from its own folder

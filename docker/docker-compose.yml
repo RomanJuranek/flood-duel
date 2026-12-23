@@ -1,7 +1,7 @@
 name: flood-duel
 services:
   flood-duel:
-    build: .
+    build: { context: .., dockerfile: docker/Dockerfile } # paths are relative to this file; the context is the repo root
     restart: unless-stopped
     ports:
       # localhost only by default; BIND=0.0.0.0 or a LAN address to share it

@@ -2,6 +2,14 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.6.0] - 2026-12-22
+
+### Added
+- Desktop apps (Tauri) for Linux, Windows and an AppImage, built in Docker with `scripts/build-native.sh`. They start fullscreen and have a quit button (Esc asks first), and have their own app icon.
+
+### Changed
+- Docker files moved to `docker/`, with `scripts/deploy.sh` to build and start the web stack (`PROXY=1` in `.env` replaces `COMPOSE_FILE`).
+
 ## [0.5.1] - 2026-12-22
 
 ### Fixed

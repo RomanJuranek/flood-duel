@@ -1,0 +1,16 @@
+# Linux desktop binary (Tauri). Build with scripts/build-native.sh linux; nothing is installed on the host.
+FROM rust:1-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libwebkit2gtk-4.1-dev build-essential pkg-config libssl-dev libxdo-dev \
+    libayatana-appindicator3-dev librsvg2-dev \
+    xvfb imagemagick x11-utils dbus-x11 xdotool \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=node:24-bookworm-slim /usr/local/ /usr/local/
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/src-tauri/target \
+    cd src-tauri && cargo build --release --features tauri/custom-protocol && cp target/release/app /usr/local/bin/flood-duel

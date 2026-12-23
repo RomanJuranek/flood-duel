@@ -1,0 +1,18 @@
+# Self-contained Linux AppImage (Tauri; WebKitGTK and GTK bundled). Build with scripts/build-native.sh appimage.
+# The Tauri bundler downloads linuxdeploy and its GTK plugin from GitHub at build time.
+FROM rust:1-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libwebkit2gtk-4.1-dev build-essential pkg-config libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev \
+    file xdg-utils wget patchelf squashfs-tools xvfb imagemagick x11-utils dbus-x11 \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=node:24-bookworm-slim /usr/local/ /usr/local/
+ENV APPIMAGE_EXTRACT_AND_RUN=1 NO_STRIP=true
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/app/src-tauri/target \
+    --mount=type=cache,target=/root/.cache/tauri \
+    npx tauri build --bundles appimage \
+ && cp src-tauri/target/release/bundle/appimage/*.AppImage /usr/local/bin/flood-duel.AppImage
