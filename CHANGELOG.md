@@ -2,6 +2,12 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.6.1] - 2026-12-23
+
+### Fixed
+- When a player is walled in and the game ends, the free cells left on the board now count for the other player, who could still reach them.
+- A random board no longer opens with a player boxed in by the opponent's colour (it could end the game on the first move); such boards are drawn again.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added
