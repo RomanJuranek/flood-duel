@@ -47,7 +47,17 @@ The image builds in two stages (Node runs the tests and `vite build`, nginx serv
 
 Behind Nginx Proxy Manager (or another proxy on the external Docker network `proxy`): set `PROXY=1` in `.env`, run `scripts/deploy.sh`, then forward the proxy host to `http://flood-duel:8080` (scheme http, no websockets needed) and request a Let's Encrypt certificate there.
 
-Security: the game is static files with no backend and no stored data (only settings in the browser's `localStorage`). The container runs nginx as a non-root user with a read-only filesystem, no Linux capabilities and `no-new-privileges`, and sends CSP, `nosniff` and `no-referrer` headers. It serves plain HTTP with no authentication; put a TLS reverse proxy in front before exposing it beyond a trusted network. Note that Docker-published ports bypass host firewalls such as ufw, so `BIND` is the real access control.
+Security: the game is static files (settings stay in the browser's `localStorage`), plus the telemetry collector below. The web container runs nginx as a non-root user with a read-only filesystem, no Linux capabilities and `no-new-privileges`, and sends CSP, `nosniff` and `no-referrer` headers. It serves plain HTTP with no authentication; put a TLS reverse proxy in front before exposing it beyond a trusted network. Note that Docker-published ports bypass host firewalls such as ufw, so `BIND` is the real access control.
+
+## Telemetry
+
+The Docker deployment counts games. Each started game sends `POST /t` with a random game id, a timestamp, the app version and the settings; a finished game sends a second request with the same id. nginx forwards them to the `telemetry` container (`docker/telemetry/server.js`, no dependencies), which keeps one row per game in SQLite, in the `telemetry` volume:
+
+```sh
+docker compose -p flood-duel -f docker/docker-compose.yml exec telemetry node -e "const {DatabaseSync}=require('node:sqlite');console.log(new DatabaseSync('/data/telemetry.db').prepare('select count(*) started, count(finished) finished from games').get())"
+```
+
+Table `games`: `id`, `version`, `config` (JSON), `started`, `finished`. No IP address, cookie or other identifier is stored. Telemetry exists only in builds made with `VITE_TELEMETRY=1`, which only `docker/Dockerfile` sets: desktop apps, `npm run dev` and plain `npm run build` contain none and work offline. Requests are fire and forget; if the collector is down the game is unaffected. The endpoint is public, so it is guarded: the collector accepts only the known settings with valid values and stops at 1 million rows, nginx allows 1 request per second per client (the client address comes from `X-Forwarded-For` when the request arrives from a private network), and the collector sits on an internal Docker network with no internet access. Fake games can still be submitted, so treat the numbers as indicative.
 
 ## Desktop apps
 
@@ -69,7 +79,7 @@ scripts/build-native.sh [linux|windows|appimage|all]    # results in dist-native
 - `src/*.test.js`: tests for the logic and the AI.
 - `src/main.js`: setup screen, canvas rendering, winner dialog. `src/native.js`: quit button, Esc and window fullscreen, loaded only inside the desktop app.
 - `index.html`: markup and CSS for all screens.
-- `docker/`: web image (`Dockerfile`, `nginx.conf`), compose files (`docker-compose.proxy.yml` is an optional override) and `tauri/` (one Dockerfile per desktop target).
+- `docker/`: web image (`Dockerfile`, `nginx.conf`), the telemetry collector (`telemetry/`), compose files (`docker-compose.proxy.yml` is an optional override) and `tauri/` (one Dockerfile per desktop target).
 - `scripts/`: `deploy.sh` (web stack) and `build-native.sh` (desktop apps).
 - `src-tauri/`: the Tauri app (Rust shell, window config, icons).
 

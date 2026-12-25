@@ -6,6 +6,7 @@ services:
     ports:
       # localhost only by default; BIND=0.0.0.0 or a LAN address to share it
       - "${BIND:-127.0.0.1}:${PORT:-9000}:8080"
+    networks: [default, backend]
     read_only: true
     tmpfs: [/tmp]
     cap_drop: [ALL]
@@ -15,3 +16,20 @@ services:
       interval: 30s
       timeout: 3s
       retries: 3
+  # anonymous game counters (see README); the web service forwards POST /t here
+  telemetry:
+    build: { context: .., dockerfile: docker/telemetry/Dockerfile }
+    restart: unless-stopped
+    read_only: true
+    networks: [backend] # internal: no way out to the internet
+    mem_limit: 128m
+    pids_limit: 64
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["telemetry:/data"] # telemetry.db
+
+networks:
+  backend: { internal: true }
+
+volumes:
+  telemetry:

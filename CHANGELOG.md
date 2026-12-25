@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.7.0] - 2026-12-25
+
+### Added
+- Basic telemetry for the online (Docker) deployment: each started and finished game is recorded in a SQLite database with a random game id, timestamps, app version and the game settings. Desktop builds and `npm run dev` contain no telemetry. The endpoint validates everything it stores, is rate limited per client and capped in size, and its container has no internet access.
+
 ## [0.6.1] - 2026-12-23
 
 ### Fixed

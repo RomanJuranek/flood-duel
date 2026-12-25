@@ -1,4 +1,5 @@
 import { newGame, play, allowed, score, fitBoard } from './game.js';
+import { ping } from './telemetry.js';
 import { pickMove } from './ai.js';
 import { cellCount, dims } from './tilings.js';
 
@@ -7,7 +8,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('board'), ctx = canvas.getContext('2d'), stage = $('stage');
 const KEY = 'flood-duel';
 $('ver').textContent = 'v' + __APP_VERSION__; // injected from package.json at build time
-let g, dual, ai = -1; // ai: computer level (0-2) playing Player 2, or -1 for two humans
+let g, dual, gid, ai = -1; // ai: computer level (0-2) playing Player 2, or -1 for two humans
 
 // ---- setup screen -------------------------------------------------------
 const cfg = { opp: 'ai', level: 1, shape: 'square', w: 12, h: 12, k: 6, c: 4, p: 0, manual: false }; // manual: size set by hand, not fitted to the screen
@@ -55,6 +56,9 @@ function start() {
   dual = ai < 0 && matchMedia('(pointer: coarse)').matches;
   g = newGame(cfg.shape, cfg.w, cfg.h, cfg.k, undefined, cfg.c, dual, cfg.p);
   $('palette2').hidden = !dual;
+  gid = Math.random().toString(36).slice(2) + Date.now().toString(36); // crypto.randomUUID needs https
+  const { opp, shape, manual } = cfg;
+  ping('start', gid, { config: { opp, level: +cfg.level, shape, w: +cfg.w, h: +cfg.h, k: +cfg.k, c: +cfg.c, p: +cfg.p, manual: !!manual, dual } }); // explicit: localStorage may hold old keys
   for (const el of [$('palette'), $('palette2')]) el.replaceChildren(...PALETTE.slice(0, g.k).map((col, c) => {
     const b = document.createElement('button');
     b.type = 'button'; b.style.background = col; b.textContent = c + 1; b.ariaLabel = 'Color ' + (c + 1);
@@ -131,6 +135,7 @@ const name = p => (ai >= 0 ? ['You', 'Computer'] : ['Player 1', 'Player 2'])[p];
 // ---- winner dialog ------------------------------------------------------
 function finish() {
   const [a, b] = score(g), done = g;
+  ping('end', gid);
   $('trophy').textContent = a === b ? '🤝' : ai >= 0 && a < b ? '🤖' : '🏆';
   $('endTitle').textContent = a === b ? "It's a draw!" : ai >= 0 ? (a > b ? 'You win!' : 'Computer wins!') : `Player ${a > b ? 1 : 2} wins!`;
   $('endScore').textContent = `${a} : ${b}`;
