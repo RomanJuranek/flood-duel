@@ -16,7 +16,7 @@ test('telemetry: one row per game, filled by start and end, junk rejected', asyn
     { id: 'b2bbbbbbbb', version: '0.7.0', config: '{"shape":"square"}', started: base.time, finished: null },
   ]);
 
-  for (const shape of ['square', 'hex', 'triangle', 'rhombille', 'kites', 'escher', 'tetris', 'octagon', 'trihex', 'penrose'])
+  for (const shape of ['square', 'hex', 'triangle', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'tetris', 'octagon', 'trihex', 'penrose'])
     assert.equal(await post({ ...base, id: 'shape' + shape, event: 'start', config: { shape } }), 204, shape);
   db.prepare("DELETE FROM games WHERE id LIKE 'shape%'").run();
 

@@ -114,6 +114,7 @@ export function play(g, c) {
 
 // Board size that fills an aw x ah px area with comfortable cells (pitch >= 28 px, ~11 cells across the short side).
 export function fitBoard(shape, aw, ah) {
+  shape = { escher3: 'hex', escher6: 'triangle' }[shape] ?? shape; // same cell grids; escher1 and escher4 are square-like
   const p = Math.max(28, Math.min(aw, ah) / 11), r = p / Math.sqrt(3), t = 1.6 * p, m = 1.9 * p; // p: cell pitch, r: hex radius, t: triangle side, m: lattice pitch of the mixed tilings (small cells stay readable)
   const [w, h] = { hex: [aw / p - 0.5, (ah / r - 0.5) / 1.5], triangle: [2 * aw / t - 1, ah / (t * Math.sqrt(3) / 2)],
     octagon: [aw / m, ah / m], penrose: [aw / (1.1 * p), ah / (1.1 * p)], trihex: [aw / m - 0.5, ah / (m * Math.sqrt(3) / 2)],

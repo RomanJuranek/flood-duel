@@ -27,6 +27,53 @@ const anchor = poly => {
 };
 const grid = (w, h, cell) => Array.from({ length: w * h }, (_, i) => cell(i % w, (i / w) | 0)); // row-major: i = y * w + x
 
+// A smooth random wiggle for a unit edge: [[position along, offset across], ...], zero at both ends.
+// odd: only the harmonics that are point-symmetric about the middle of the edge (an S shape).
+const smoothCurve = (odd = false) => {
+  const a = [0.22, 0.14, 0.08, 0.05].map((m, k) => (odd && k % 2 === 0 ? 0 : (Math.random() * 2 - 1) * m));
+  return Array.from({ length: 9 }, (_, i) => { const t = (i + 1) / 10; return [t, a.reduce((s, c, k) => s + c * Math.sin((k + 1) * Math.PI * t), 0)]; });
+};
+
+// No two edges of the polygon cross (neighbours may touch at their shared corner).
+function isSimple(poly) {
+  const n = poly.length, cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 0; i < n; i++) for (let j = i + 2; j < n; j++) {
+    if (i === 0 && j === n - 1) continue;
+    const [a, b, c, d] = [poly[i], poly[(i + 1) % n], poly[j], poly[(j + 1) % n]];
+    if (cr(a, b, c) * cr(a, b, d) < 0 && cr(c, d, a) * cr(c, d, b) < 0) return false;
+  }
+  return true;
+}
+
+const turn = ([x, y], [cx, cy], a) => [cx + (x - cx) * Math.cos(a) - (y - cy) * Math.sin(a), cy + (x - cx) * Math.sin(a) + (y - cy) * Math.cos(a)];
+
+// Cells of the rotation tilings above, in a W x T window centred on a lattice vertex (a 2-fold centre for p4 and p6, so the board is point-symmetric).
+function rotationTiling(n, W, T) {
+  const V = n === 4 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : n === 3 ? [[0, 0], [1, 0], [0.5, H]] : ngon(0, 0, 6, 1, Math.PI / 6);
+  const alpha = ((n - 2) * Math.PI) / n, mid = V.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n], [0, 0]);
+  const inside = ([x, y]) => Math.abs(x) <= W / 2 + 1e-9 && Math.abs(y) <= T / 2 + 1e-9;
+  for (let tries = 0; ; tries++) {
+    const [ux, uy] = [V[1][0] - V[0][0], V[1][1] - V[0][1]];
+    // a triangle's three turns add up to a half turn, so its edge has to be point-symmetric (S-shaped) to close up
+    let edge = smoothCurve(n === 3).map(([t, o]) => [V[0][0] + t * ux - o * uy, V[0][1] + t * uy + o * ux]); // the free curve on the first side
+    const sides = [edge];
+    for (let i = 0; i < n - 1; i++) { // the next side is this one turned about the corner between them
+      const c = V[i + 1], p = V[i], q = V[(i + 2) % n], a = Math.atan2((p[0] - c[0]) * (q[1] - c[1]) - (p[1] - c[1]) * (q[0] - c[0]), (p[0] - c[0]) * (q[0] - c[0]) + (p[1] - c[1]) * (q[1] - c[1]));
+      edge = edge.map(pt => turn(pt, c, a)).reverse(); sides.push(edge);
+    }
+    const tile = V.flatMap((v, i) => [v, ...sides[i]]);
+    if (!isSimple(tile) && tries < 80) continue;
+    const tiles = [{ poly: tile, corners: V, c: mid }], seen = new Set([key(mid)]);
+    for (let i = 0; i < tiles.length; i++) for (const v of tiles[i].corners) for (const a of [alpha, -alpha]) {
+      const c = turn(tiles[i].c, v, a), k = key(c);
+      if (seen.has(k) || !inside(c)) continue;
+      seen.add(k);
+      tiles.push({ poly: tiles[i].poly.map(p => turn(p, v, a)), corners: tiles[i].corners.map(p => turn(p, v, a)), c });
+    }
+    return tiles.map(t => t.poly);
+  }
+}
+
 // The 19 orientations of the 7 tetrominoes; type groups a piece with its mirror image (S/Z, L/J).
 const ORIENTATIONS = (() => {
   const base = { I: [[0, 0], [1, 0], [2, 0], [3, 0]], O: [[0, 0], [1, 0], [0, 1], [1, 1]], T: [[0, 0], [1, 0], [2, 0], [1, 1]], S: [[1, 0], [2, 0], [0, 1], [1, 1]], L: [[0, 0], [0, 1], [0, 2], [1, 2]] };
@@ -156,13 +203,21 @@ const GEN = {
     return [...around.values()].filter(v => v.cells.length === 4).map(({ p, cells }) =>
       cells.map(i => cen[i]).sort((a, b) => Math.atan2(a[1] - p[1], a[0] - p[0]) - Math.atan2(b[1] - p[1], b[0] - p[0])));
   },
-  // Escher-style: every cell has the same wavy outline, so the cells interlock like puzzle pieces. A pair of opposite edges
-  // is a copy of one wave, which is point-symmetric, so each cell is too and both starts are alike.
-  escher: (w, h) => {
-    const P = [[.2, .1], [.35, .2], [.5, 0], [.65, -.2], [.8, -.1]], Q = [[-.1, .2], [.2, .35], [0, .5], [-.2, .65], [.1, .8]]; // along the top / left edge: (along, across) and (across, along)
-    return grid(w, h, (x, y) => [[x, y], ...P.map(([a, b]) => [x + a, y + b]), [x + 1, y], ...Q.map(([u, v]) => [x + 1 + u, y + v]), [x + 1, y + 1],
-      ...P.map(([a, b]) => [x + a, y + 1 + b]).reverse(), [x, y + 1], ...Q.map(([u, v]) => [x + u, y + v]).reverse()]);
+  // Escher-style tilings: every cell has the same organic outline (random each game, redrawn until it is a simple polygon).
+  // escher1: translation only (p1): top and bottom edges are copies of one curve, left and right of another.
+  escher1: (w, h) => {
+    for (let tries = 0; ; tries++) {
+      const d = smoothCurve(), e = smoothCurve(), cells = grid(w, h, (x, y) => [[x, y], ...d.map(([t, o]) => [x + t, y + o]), [x + 1, y], ...e.map(([t, o]) => [x + 1 + o, y + t]), [x + 1, y + 1],
+        ...d.map(([t, o]) => [x + t, y + 1 + o]).reverse(), [x, y + 1], ...e.map(([t, o]) => [x + o, y + t]).reverse()]);
+      if (isSimple(cells[0]) || tries > 60) return cells;
+    }
   },
+  // escher3 / escher4 / escher6: a regular hexagon / square / triangle whose edges are all copies of one curve, each the
+  // previous one turned about the vertex between them. The tiling is the tile turned by its corner angle about every
+  // corner, so the cells are rotated copies of one another (plane groups p3, p4, p6) and the board is the cells in a window.
+  escher3: (w, h) => rotationTiling(6, Math.sqrt(3) * w, 1.5 * h + 0.5),
+  escher4: (w, h) => rotationTiling(4, w, h),
+  escher6: (w, h) => rotationTiling(3, w / 2 + 0.5, h * H),
   // Tetris: the board is packed with random tetrominoes (made of unit squares). Redrawn until the pieces on both starts
   // have as many neighbours. w * h must be a multiple of 4 (see dims).
   // shortcut: only the neighbour count is matched, not the piece shape (matching both took seconds on a 40 x 40 board).
@@ -212,6 +267,7 @@ const GEN = {
 // The tetrominoes cover w * h unit squares, so that must be a multiple of 4. Kites come from the trihex board.
 export const dims = (shape, w, h) => {
   if (shape === 'tetris') { while ((w * h) % 4) h++; return [w, h]; }
+  if (shape === 'escher4') return [w + (w % 2), h + (h % 2)]; // the window is centred on a vertex, so it holds an even number of cells
   return [w, (shape === 'triangle' && (w + h) % 2 === 0) || ((shape === 'trihex' || shape === 'kites') && h % 2) ? h + 1 : h];
 };
 export const cellCount = (shape, w, h) => (shape === 'tetris' ? (w * dims(shape, w, h)[1]) / 4 : GEN[shape](...dims(shape, w, h), 0).length);

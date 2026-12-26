@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow 
 ## [0.7.1] - 2026-12-26
 
 ### Added
-- Four more board shapes: rhombi in three orientations ("cubes"), kites, Escher-style interlocking wavy cells, and random Tetris pieces. A board of Tetris pieces rounds its size up so the squares divide into pieces of 4.
+- Board shapes: rhombi in three orientations ("cubes"), kites, four Escher-style tilings (all cells congruent with a random organic outline each game, in the plane groups p1, p3, p4 and p6), and random Tetris pieces. A board of Tetris pieces rounds its size up so the squares divide into pieces of 4.
 
 ### Changed
 - Cell centres are now the true area centre, and a dot or number in a concave cell sits where there is most room.

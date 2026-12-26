@@ -2,7 +2,7 @@
 
 ## Rules
 
-- The board is a grid of randomly colored cells (squares, hexagons, triangles, rhombi, kites, Escher-style wavy interlocking cells, random Tetris pieces, the mixed tilings octagons + squares and hexagons + squares + triangles, or a never-repeating Penrose rhombus tiling). No same-color connected cluster is larger than a configurable maximum (default 4).
+- The board is a grid of randomly colored cells (squares, hexagons, triangles, rhombi, kites, Escher-style interlocking cells with different symmetries, random Tetris pieces, the mixed tilings octagons + squares and hexagons + squares + triangles, or a never-repeating Penrose rhombus tiling). No same-color connected cluster is larger than a configurable maximum (default 4).
 - Player 1 starts in the top-left corner, Player 2 in the bottom-right (reversed when two humans use the two-sided touch layout, so the player with the top palette starts at the top). A start cell owns the same-colored cells connected to it. White dots mark Player 1's cells, black dots mark Player 2's.
 - A random board never opens with a player boxed in by the opponent's color: such boards are drawn again.
 - On your turn pick a color. Your whole region becomes that color and absorbs every free cell of that color connected to it.
@@ -15,7 +15,7 @@
 | Option | Range |
 |--------|-------|
 | Opponent | computer (easy / normal / hard) or human |
-| Cell shape | squares / hexagons / triangles / rhombi (cubes) / kites / Escher-style waves / Tetris pieces / octagons + squares / hexagons + squares + triangles / Penrose rhombi (a triangle board gets one extra row when width + height is even, the last one when the height is odd, so both corners are alike). For the mixed tilings and the kites width × height counts the large cells (hexagons or octagons); for Tetris it counts unit squares, four per piece, rounded up to a multiple of 4; the setup screen shows the real cell count. Penrose is a fresh random patch every game, so its count is approximate and the two start corners are only roughly equal |
+| Cell shape | squares / hexagons / triangles / rhombi (cubes) / kites / four Escher-style tilings (translation, 3-fold, 4-fold and 6-fold symmetry; the cell outline is random each game) / Tetris pieces / octagons + squares / hexagons + squares + triangles / Penrose rhombi (a triangle board gets one extra row when width + height is even, the last one when the height is odd, so both corners are alike). For the mixed tilings and the kites width × height counts the large cells (hexagons or octagons); for Tetris it counts unit squares, four per piece, rounded up to a multiple of 4; the setup screen shows the real cell count. Penrose is a fresh random patch every game, so its count is approximate and the two start corners are only roughly equal |
 | Width, height | 4–40; by default estimated from the screen of each client ("fit to screen" restores it after a manual change) |
 | Colors | 3–8 |
 | Max same-color cluster | 1–12 (best effort with few colors, e.g. hexagons or triangles with 3) |
