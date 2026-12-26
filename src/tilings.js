@@ -4,7 +4,94 @@ const H = Math.sqrt(3) / 2; // height of a unit-side triangle
 
 const key = p => Math.round(p[0] * 1e4) + ',' + Math.round(p[1] * 1e4); // vertices that coincide get the same key
 const ngon = (cx, cy, n, r, a0) => Array.from({ length: n }, (_, i) => [cx + r * Math.cos(a0 + i * 2 * Math.PI / n), cy + r * Math.sin(a0 + i * 2 * Math.PI / n)]);
+// area centroid (the plain vertex average is off for polygons with extra collinear vertices or concave corners)
+const centroid = poly => {
+  let a = 0, x = 0, y = 0;
+  poly.forEach(([x0, y0], i) => { const [x1, y1] = poly[(i + 1) % poly.length], c = x0 * y1 - x1 * y0; a += c; x += (x0 + x1) * c; y += (y0 + y1) * c; });
+  return [x / (3 * a), y / (3 * a)];
+};
+// Where a dot or number goes: the centroid, except in a concave cell (an L tetromino's centroid hugs its inner corner),
+// where it is the sampled point farthest from the border.
+const anchor = poly => {
+  const c = centroid(poly), turn = (a, b, d) => (b[0] - a[0]) * (d[1] - b[1]) - (b[1] - a[1]) * (d[0] - b[0]);
+  const signs = poly.map((p, i) => Math.sign(Math.round(turn(p, poly[(i + 1) % poly.length], poly[(i + 2) % poly.length]) * 1e6))).filter(Boolean);
+  if (signs.every(v => v === signs[0])) return c; // convex
+  const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const inside = ([x, y]) => poly.reduce((n, p, i) => { const q = poly[(i + 1) % poly.length]; return n ^ ((p[1] > y) !== (q[1] > y) && x < p[0] + ((y - p[1]) / (q[1] - p[1])) * (q[0] - p[0])); }, 0);
+  let best = c, room = inside(c) ? inradius(poly, c) : -1;
+  for (let i = 0; i <= 16; i++) for (let j = 0; j <= 16; j++) {
+    const q = [x0 + ((x1 - x0) * i) / 16, y0 + ((y1 - y0) * j) / 16], r = inside(q) ? inradius(poly, q) : -1;
+    if (r > room * 1.15) { best = q; room = r; } // only move for a clear gain, so symmetric pieces keep their centroid
+  }
+  return best;
+};
 const grid = (w, h, cell) => Array.from({ length: w * h }, (_, i) => cell(i % w, (i / w) | 0)); // row-major: i = y * w + x
+
+// The 19 orientations of the 7 tetrominoes; type groups a piece with its mirror image (S/Z, L/J).
+const ORIENTATIONS = (() => {
+  const base = { I: [[0, 0], [1, 0], [2, 0], [3, 0]], O: [[0, 0], [1, 0], [0, 1], [1, 1]], T: [[0, 0], [1, 0], [2, 0], [1, 1]], S: [[1, 0], [2, 0], [0, 1], [1, 1]], L: [[0, 0], [0, 1], [0, 2], [1, 2]] };
+  const seen = new Set(), out = [];
+  for (const [type, cells] of Object.entries(base)) for (let m = 0; m < 2; m++) for (let r = 0; r < 4; r++) {
+    let c = cells.map(([x, y]) => [m ? -x : x, y]);
+    for (let i = 0; i < r; i++) c = c.map(([x, y]) => [-y, x]);
+    const mx = Math.min(...c.map(p => p[0])), my = Math.min(...c.map(p => p[1]));
+    c = c.map(([x, y]) => [x - mx, y - my]).sort((p, q) => p[1] - q[1] || p[0] - q[0]); // row-major: c[0] is the cell met first
+    const id = c.join(';');
+    if (!seen.has(id)) { seen.add(id); out.push({ type, cells: c }); }
+  }
+  return out;
+})();
+
+// Random tetromino packing of a w x h square grid by depth-first search (first free cell, random piece); null if it takes too long.
+// A placement is rejected at once when it leaves a small closed pocket whose size is not a multiple of 4: without that the search
+// drowns in dead ends on big boards.
+function packTetrominoes(w, h) {
+  const at = new Int32Array(w * h).fill(-1), pieces = []; let budget = 20000;
+  const pocketOk = sq => {
+    const seen = new Set();
+    for (const [X, Y] of sq) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const sx = X + dx, sy = Y + dy;
+      if (sx < 0 || sx >= w || sy < 0 || sy >= h || at[sy * w + sx] >= 0 || seen.has(sy * w + sx)) continue;
+      const comp = [sy * w + sx], mark = new Set(comp);
+      for (let i = 0; i < comp.length && comp.length <= 12; i++) { // grow up to 13 cells: a bigger region is not a pocket
+        const cx = comp[i] % w, cy = (comp[i] / w) | 0;
+        for (const [ex, ey] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + ex, ny = cy + ey, n = ny * w + nx;
+          if (nx >= 0 && nx < w && ny >= 0 && ny < h && at[n] < 0 && !mark.has(n)) { mark.add(n); comp.push(n); }
+        }
+      }
+      comp.forEach(c => seen.add(c));
+      if (comp.length <= 12 && comp.length % 4) return false;
+    }
+    return true;
+  };
+  const fill = from => {
+    let pos = from; while (pos < w * h && at[pos] >= 0) pos++;
+    if (pos === w * h) return true;
+    const x = pos % w, y = (pos / w) | 0;
+    for (const o of [...ORIENTATIONS].sort(() => Math.random() - 0.5)) {
+      const sq = o.cells.map(([cx, cy]) => [x + cx - o.cells[0][0], y + cy]);
+      if (!sq.every(([X, Y]) => X >= 0 && X < w && Y < h && at[Y * w + X] < 0) || --budget < 0) continue;
+      sq.forEach(([X, Y]) => (at[Y * w + X] = pieces.length)); pieces.push({ type: o.type, squares: sq });
+      if (pocketOk(sq) && fill(pos)) return true;
+      pieces.pop(); sq.forEach(([X, Y]) => (at[Y * w + X] = -1));
+    }
+    return false;
+  };
+  return fill(0) ? pieces : null;
+}
+
+// Outline of a polyomino with a vertex at every unit step, so neighbouring pieces share identical edges.
+function outline(squares) {
+  const next = new Map(), has = new Set();
+  const edge = (a, b) => `${a}>${b}`;
+  for (const [x, y] of squares) for (const [a, b] of [[[x, y], [x + 1, y]], [[x + 1, y], [x + 1, y + 1]], [[x + 1, y + 1], [x, y + 1]], [[x, y + 1], [x, y]]]) has.add(edge(a, b));
+  for (const [x, y] of squares) for (const [a, b] of [[[x, y], [x + 1, y]], [[x + 1, y], [x + 1, y + 1]], [[x + 1, y + 1], [x, y + 1]], [[x, y + 1], [x, y]]])
+    if (!has.has(edge(b, a))) next.set(a.join(), b); // an edge shared by two squares of the piece is inside it
+  const start = [...next.values()][0], poly = [start];
+  for (let p = next.get(start.join()); p.join() !== start.join(); p = next.get(p.join())) poly.push(p);
+  return poly;
+}
 
 const GEN = {
   square: (w, h) => grid(w, h, (x, y) => [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]]),
@@ -44,6 +131,50 @@ const GEN = {
     });
     return [...hexes, ...squares, ...triangles];
   },
+  // rhombille ("tumbling cubes"): rhombi of three orientations. From a triangular lattice with vertices coloured 0/1/2,
+  // every triangle is merged with its neighbour across the edge that joins a 1 and a 2. The board is the rhombi whose centre
+  // lies in a w x h rectangle centred on a rhombus, so it is point-symmetric and both starts are alike.
+  rhombille: (w, h) => {
+    const dirs = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]], pos = (i, j) => [i + j / 2, j * H], cls = (i, j) => (((i - j) % 3) + 3) % 3;
+    const W = 1.5 * w, T = 1.3 * h, cx = 1.5, cy = 0, rows = Math.ceil(T / (2 * H)) + 2, out = [];
+    for (let j = -rows; j <= rows; j++) for (let i = Math.floor(cx - W / 2 - j / 2) - 2; i <= Math.ceil(cx + W / 2 - j / 2) + 2; i++) {
+      if (cls(i, j) !== 1) continue;
+      for (const k of [0, 2, 4]) { // the three neighbours of class 2
+        const [di, dj] = dirs[k], [pi, pj] = dirs[(k + 5) % 6], [qi, qj] = dirs[(k + 1) % 6], u = pos(i, j), v = pos(i + di, j + dj);
+        const c = [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2];
+        if (Math.abs(c[0] - cx) <= W / 2 + 1e-9 && Math.abs(c[1] - cy) <= T / 2 + 1e-9) out.push([u, pos(i + pi, j + pj), v, pos(i + qi, j + qj)]);
+      }
+    }
+    return out;
+  },
+  // kites (deltoidal trihexagonal): the dual of 3.4.6.4. Every interior vertex of the trihex tiling becomes a kite
+  // through the centres of the four cells around it. w x h counts the hexagons of the underlying board.
+  kites: (w, h) => {
+    const base = GEN.trihex(w, h), around = new Map();
+    base.forEach((poly, i) => poly.forEach(p => { const k = key(p); if (!around.has(k)) around.set(k, { p, cells: [] }); around.get(k).cells.push(i); }));
+    const cen = base.map(centroid);
+    return [...around.values()].filter(v => v.cells.length === 4).map(({ p, cells }) =>
+      cells.map(i => cen[i]).sort((a, b) => Math.atan2(a[1] - p[1], a[0] - p[0]) - Math.atan2(b[1] - p[1], b[0] - p[0])));
+  },
+  // Escher-style: every cell has the same wavy outline, so the cells interlock like puzzle pieces. A pair of opposite edges
+  // is a copy of one wave, which is point-symmetric, so each cell is too and both starts are alike.
+  escher: (w, h) => {
+    const P = [[.2, .1], [.35, .2], [.5, 0], [.65, -.2], [.8, -.1]], Q = [[-.1, .2], [.2, .35], [0, .5], [-.2, .65], [.1, .8]]; // along the top / left edge: (along, across) and (across, along)
+    return grid(w, h, (x, y) => [[x, y], ...P.map(([a, b]) => [x + a, y + b]), [x + 1, y], ...Q.map(([u, v]) => [x + 1 + u, y + v]), [x + 1, y + 1],
+      ...P.map(([a, b]) => [x + a, y + 1 + b]).reverse(), [x, y + 1], ...Q.map(([u, v]) => [x + u, y + v]).reverse()]);
+  },
+  // Tetris: the board is packed with random tetrominoes (made of unit squares). Redrawn until the pieces on both starts
+  // have as many neighbours. w * h must be a multiple of 4 (see dims).
+  // shortcut: only the neighbour count is matched, not the piece shape (matching both took seconds on a 40 x 40 board).
+  tetris: (w, h) => {
+    for (let attempt = 0; ; attempt++) {
+      const pieces = packTetrominoes(w, h);
+      if (!pieces) continue;
+      const cells = pieces.map(p => outline(p.squares)), cen = cells.map(anchor), adj = adjacency(cells);
+      const d = cells.map((_, i) => cen[i][0] + cen[i][1]), [a, b] = [Math.min(...d), Math.max(...d)].map(v => d.indexOf(v));
+      if (adj[a].length === adj[b].length || attempt > 100) return cells;
+    }
+  },
   // Penrose P3 (thick and thin rhombi, never repeating): deflate a wheel of ten Robinson triangles, glue the halves
   // into rhombi, keep those whose centre lies in a w x h rectangle. rot: random, so every game gets another patch.
   // shortcut: the label's cell count (rot = 0) can differ by a few cells from the real board; no point-symmetry, so prizes and starts are only roughly fair.
@@ -78,28 +209,33 @@ const GEN = {
 
 // Actual [columns, rows] of a w x h request. A triangle board is only point-symmetric (fair for both corners)
 // when w + h is odd, so an even sum gets one extra row. Offset-row hexagon lattices (trihex) need an even number of rows.
-export const dims = (shape, w, h) => [w, (shape === 'triangle' && (w + h) % 2 === 0) || (shape === 'trihex' && h % 2) ? h + 1 : h];
-export const cellCount = (shape, w, h) => GEN[shape](...dims(shape, w, h), 0).length;
+// The tetrominoes cover w * h unit squares, so that must be a multiple of 4. Kites come from the trihex board.
+export const dims = (shape, w, h) => {
+  if (shape === 'tetris') { while ((w * h) % 4) h++; return [w, h]; }
+  return [w, (shape === 'triangle' && (w + h) % 2 === 0) || ((shape === 'trihex' || shape === 'kites') && h % 2) ? h + 1 : h];
+};
+export const cellCount = (shape, w, h) => (shape === 'tetris' ? (w * dims(shape, w, h)[1]) / 4 : GEN[shape](...dims(shape, w, h), 0).length);
 
 // Two cells are neighbours when they share an edge (touching at a corner does not count).
 function adjacency(cells) {
-  const edges = new Map(), adj = cells.map(() => []);
+  const edges = new Map(), adj = cells.map(() => new Set());
   cells.forEach((poly, i) => poly.forEach((p, j) => {
     const a = key(p), b = key(poly[(j + 1) % poly.length]), e = a < b ? a + '|' + b : b + '|' + a, o = edges.get(e);
-    if (o === undefined) edges.set(e, i); else { adj[i].push(o); adj[o].push(i); }
+    if (o === undefined) edges.set(e, i); else { adj[i].add(o); adj[o].add(i); } // two cells may share several edges (wavy or stepped borders)
   }));
-  return adj;
+  return adj.map(s => [...s]);
 }
 
 // Distance from the centroid to the nearest edge: the room a dot or number has inside the cell.
 const inradius = (poly, [cx, cy]) => Math.min(...poly.map((p, j) => {
   const q = poly[(j + 1) % poly.length], dx = q[0] - p[0], dy = q[1] - p[1];
-  return Math.abs(dx * (cy - p[1]) - dy * (cx - p[0])) / Math.hypot(dx, dy);
+  const t = Math.max(0, Math.min(1, ((cx - p[0]) * dx + (cy - p[1]) * dy) / (dx * dx + dy * dy))); // nearest point on the segment, for concave cells
+  return Math.hypot(cx - p[0] - t * dx, cy - p[1] - t * dy);
 }));
 
 export function tiling(shape, w, h) {
   const cells = GEN[shape](...dims(shape, w, h)), pts = cells.flat();
-  const cen = cells.map(poly => [0, 1].map(d => poly.reduce((s, p) => s + p[d], 0) / poly.length));
+  const cen = cells.map(anchor);
   const lo = d => Math.min(...pts.map(p => p[d])), hi = d => Math.max(...pts.map(p => p[d]));
   return { cells, cen, adj: adjacency(cells), rad: cells.map((p, i) => inradius(p, cen[i])), box: [lo(0), lo(1), hi(0), hi(1)] };
 }

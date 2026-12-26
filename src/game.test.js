@@ -40,8 +40,34 @@ test('penrose: unit rhombi in two shapes, and every interior cell touches exactl
   assert.deepEqual([...areas].sort(), ['0.59', '0.95']); // thin and thick rhombus
 });
 
+test('rhombille, kites and escher: every interior cell touches exactly 4 others', () => {
+  for (const shape of ['rhombille', 'kites', 'escher']) {
+    const g = newGame(shape, 12, 12, 4), [x0, y0, x1, y1] = g.box;
+    let interior = 0;
+    g.cells.forEach((_, i) => {
+      g.adj[i].forEach(j => assert.ok(g.adj[j].includes(i), shape + ': adjacency is not symmetric'));
+      const [x, y] = g.cen[i];
+      if (x > x0 + 3 && x < x1 - 3 && y > y0 + 3 && y < y1 - 3) { interior++; assert.equal(g.adj[i].length, 4, shape); }
+    });
+    assert.ok(interior > 10, shape + ' has no interior');
+  }
+});
+
+test('rhombille: unit rhombi in the point-symmetric board; kites are quadrilaterals', () => {
+  const r = newGame('rhombille', 9, 7, 4);
+  r.cells.forEach(poly => { assert.equal(poly.length, 4); poly.forEach((p, j) => assert.ok(Math.abs(Math.hypot(p[0] - poly[(j + 1) % 4][0], p[1] - poly[(j + 1) % 4][1]) - 1) < 1e-6)); });
+  assert.ok(newGame('kites', 6, 6, 4).cells.every(poly => poly.length === 4));
+});
+
+test('tetris: every piece covers 4 unit squares, and w x h is rounded up to a multiple of 4', () => {
+  const g = newGame('tetris', 7, 9, 4); // 7 x 9 = 63 -> 7 x 12 = 84 squares = 21 pieces
+  assert.equal(g.cells.length, 21);
+  g.cells.forEach(poly => assert.ok(Math.abs(poly.reduce((s, p, i) => { const q = poly[(i + 1) % poly.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2 - 4) < 1e-9));
+  assert.equal(new Set(g.adj.flat()).size > 0, true);
+});
+
 test('both start cells have the same number of neighbours, also for an even width + height', () => {
-  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex']) for (const [w, h] of [[7, 8], [8, 8], [9, 7], [12, 12]]) {
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'rhombille', 'kites', 'escher', 'tetris']) for (const [w, h] of [[7, 8], [8, 8], [9, 7], [12, 12]]) {
     if (shape === 'hex' && h % 2) continue; // known: with an odd number of hex rows the corners differ (2 vs 3 neighbours)
     const { adj, starts } = newGame(shape, w, h, 5);
     const [a, b] = starts.map(i => adj[i].length);
@@ -55,7 +81,7 @@ test('start cell owns its same-coloured neighbours', () => {
 });
 
 test('generated clusters respect the cap', () => {
-  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose']) for (const cap of [2, 3, 5]) {
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose', 'rhombille', 'kites', 'escher', 'tetris']) for (const cap of [2, 3, 5]) {
     const { color, adj } = newGame(shape, 30, 30, 5, undefined, cap);
     const seen = new Set();
     color.forEach((c, i) => {
@@ -120,10 +146,10 @@ test('a random board never opens with a player boxed in by the opponent colour',
 });
 
 test('prize cells: mirrored pairs worth 2-5, counted in score and majority', () => {
-  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose']) {
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose', 'rhombille', 'kites', 'escher', 'tetris']) {
     const g = newGame(shape, 9, 10, 5, undefined, 4, false, 6);
     const prizes = g.weight.flatMap((v, i) => (v > 1 ? [i] : []));
-    assert.ok(prizes.length <= 6 && prizes.length >= (shape === 'penrose' ? 2 : 6)); // no point symmetry on a Penrose patch, so fewer mirrored pairs are found
+    assert.ok(prizes.length <= 6 && prizes.length >= (shape === 'penrose' || shape === 'tetris' ? 2 : 6)); // no point symmetry on a Penrose patch or a tetromino packing, so fewer mirrored pairs are found
     for (const i of prizes) {
       assert.ok(g.weight[i] >= 2 && g.weight[i] <= 5 && g.owner[i] < 0);
       assert.equal(g.weight[g.mirror[i]], g.weight[i]);

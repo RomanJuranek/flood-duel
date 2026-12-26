@@ -2,6 +2,15 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.7.1] - 2026-12-26
+
+### Added
+- Four more board shapes: rhombi in three orientations ("cubes"), kites, Escher-style interlocking wavy cells, and random Tetris pieces. A board of Tetris pieces rounds its size up so the squares divide into pieces of 4.
+
+### Changed
+- Cell centres are now the true area centre, and a dot or number in a concave cell sits where there is most room.
+- Two cells that share several edges (wavy or stepped borders) count as neighbours once.
+
 ## [0.7.0] - 2026-12-25
 
 ### Added
