@@ -41,7 +41,7 @@ test('penrose: unit rhombi in two shapes, and every interior cell touches exactl
 });
 
 test('rhombille, kites and the Escher tilings: every interior cell touches as many others as its lattice cell has sides', () => {
-  const deg = { rhombille: 4, kites: 4, escher1: 4, escher3: 6, escher4: 4, escher6: 3 };
+  const deg = { rhombille: 4, kites: 4, gulls: 4, escher1: 4, escher3: 6, escher4: 4, escher6: 3 };
   for (const shape in deg) {
     const g = newGame(shape, 12, 12, 4), [x0, y0, x1, y1] = g.box, m = Math.min(3, (x1 - x0) / 4, (y1 - y0) / 4);
     let interior = 0;
@@ -84,7 +84,7 @@ test('tetris: every piece covers 4 unit squares, and w x h is rounded up to a mu
 });
 
 test('both start cells have the same number of neighbours, also for an even width + height', () => {
-  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'tetris']) for (const [w, h] of [[7, 8], [8, 8], [9, 7], [12, 12]]) {
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'gulls', 'tetris']) for (const [w, h] of [[7, 8], [8, 8], [9, 7], [12, 12]]) {
     if (shape === 'hex' && h % 2) continue; // known: with an odd number of hex rows the corners differ (2 vs 3 neighbours)
     const { adj, starts } = newGame(shape, w, h, 5);
     const [a, b] = starts.map(i => adj[i].length);
@@ -98,7 +98,7 @@ test('start cell owns its same-coloured neighbours', () => {
 });
 
 test('generated clusters respect the cap', () => {
-  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'tetris']) for (const cap of [2, 3, 5]) {
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'gulls', 'hat', 'tetris']) for (const cap of [2, 3, 5]) {
     const { color, adj } = newGame(shape, 30, 30, 5, undefined, cap);
     const seen = new Set();
     color.forEach((c, i) => {
@@ -163,10 +163,10 @@ test('a random board never opens with a player boxed in by the opponent colour',
 });
 
 test('prize cells: mirrored pairs worth 2-5, counted in score and majority', () => {
-  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'tetris']) {
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'gulls', 'hat', 'tetris']) {
     const g = newGame(shape, 9, 10, 5, undefined, 4, false, 6);
     const prizes = g.weight.flatMap((v, i) => (v > 1 ? [i] : []));
-    assert.ok(prizes.length <= 6 && prizes.length >= (shape === 'penrose' || shape === 'tetris' ? 2 : 6)); // no point symmetry on a Penrose patch or a tetromino packing, so fewer mirrored pairs are found
+    assert.ok(prizes.length <= 6 && prizes.length >= (shape === 'penrose' || shape === 'tetris' || shape === 'hat' ? 2 : 6)); // no point symmetry on a Penrose patch, a tetromino packing or a hat board, so fewer mirrored pairs are found
     for (const i of prizes) {
       assert.ok(g.weight[i] >= 2 && g.weight[i] <= 5 && g.owner[i] < 0);
       assert.equal(g.weight[g.mirror[i]], g.weight[i]);
@@ -180,4 +180,13 @@ test('prize cells: mirrored pairs worth 2-5, counted in score and majority', () 
   play(g, 1);
   assert.deepEqual(score(g), [5, 1]);
   assert.equal(g.over, true);
+});
+
+test('hat: every cell is the same 13-sided tile (8 kites), only turned or mirrored', () => {
+  const area = poly => Math.abs(poly.reduce((a, p, i) => { const q = poly[(i + 1) % poly.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  for (let n = 0; n < 3; n++) {
+    const g = newGame('hat', 8, 8, 4), a = g.cells.map(area);
+    assert.ok(g.cells.length > 20 && a.every(v => Math.abs(v - a[0]) < 1e-6));
+    g.adj.forEach((nb, i) => nb.forEach(j => assert.ok(g.adj[j].includes(i))));
+  }
 });

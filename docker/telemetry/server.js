@@ -6,7 +6,7 @@ const str = (v, max) => (typeof v === 'string' && v.length > 0 && v.length <= ma
 const int = (lo, hi) => v => Number.isInteger(v) && v >= lo && v <= hi;
 // the only settings the game sends (ranges as on the setup screen); anything else is rejected, so the endpoint is no free storage
 const CONFIG = {
-  opp: v => ['ai', 'human'].includes(v), level: int(0, 2), shape: v => ['square', 'hex', 'triangle', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'tetris', 'octagon', 'trihex', 'penrose'].includes(v),
+  opp: v => ['ai', 'human'].includes(v), level: int(0, 2), shape: v => ['square', 'hex', 'triangle', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'gulls', 'hat', 'tetris', 'octagon', 'trihex', 'penrose'].includes(v),
   w: int(4, 40), h: int(4, 40), k: int(3, 8), c: int(1, 12), p: int(0, 12), manual: v => typeof v === 'boolean', dual: v => typeof v === 'boolean',
 };
 const validConfig = c => c && typeof c === 'object' && !Array.isArray(c) && Object.keys(c).length <= Object.keys(CONFIG).length && Object.entries(c).every(([k, v]) => CONFIG[k]?.(v));
