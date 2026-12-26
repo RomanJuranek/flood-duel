@@ -34,6 +34,8 @@ scripts/build-native.sh [target]     # Tauri apps in Docker, into dist-native/ (
 
 - Work on a branch and open a pull request; don't push to `main`. Commit and push when asked, and deploy to production only when asked.
 - Versions follow SemVer: a fix is a patch, a feature a minor. Bump `package.json` (use `npm version <v> --no-git-tag-version`, which also updates the lockfile) and add a `CHANGELOG.md` entry in the same PR.
+- Every version gets a git tag. After its PR is merged, tag the merge commit on `main` (annotated, `v<version>`, e.g. `git tag -a v0.7.0 -m "Flood Duel 0.7.0" <commit>`) and push the tag. The commit is the one that makes `main` contain that version, which is the code that gets deployed. Tags, deploys and releases happen after the user has merged, never before.
+- A GitHub release is made only when there are desktop builds to attach, and when asked: `gh release create v<version> --verify-tag --notes-file <notes> <files from dist-native/>`, with the changelog entry for that version as notes.
 - This repo will be public. Keep deployment details out of it: IP addresses, domain names, local paths and the contents of `.env` (it is git-ignored). Use placeholders such as `<your-LAN-IP>` in docs and examples.
 - Build and run things in Docker; don't install tooling on the host.
 - Test copy of the stack: `PROXY=0 PROJECT=flood-duel-test PORT=9001 scripts/deploy.sh`. Without `PROXY=0` it joins the proxy network under the production name.
