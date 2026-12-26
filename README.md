@@ -20,3 +20,7 @@ scripts/build-native.sh all   # desktop apps (Linux, Windows, AppImage) into dis
 - [Desktop apps](docs/desktop.md)
 - [Changelog](CHANGELOG.md)
 - [Developer notes](CLAUDE.md): layout, commands and conventions
+
+## License
+
+[MIT](LICENSE)
