@@ -8,7 +8,7 @@ Pick a color each turn. Your region turns that color and swallows every adjacent
 
 ```sh
 npm install && npm run dev    # development server
-scripts/deploy.sh             # web version in Docker: http://localhost:9000
+scripts/deploy.sh             # web version in Docker: http://localhost:9000 (homepage; the game is at /play/)
 scripts/build-native.sh all   # desktop apps (Linux, Windows, AppImage) into dist-native/
 ```
 

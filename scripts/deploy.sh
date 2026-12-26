@@ -4,6 +4,7 @@
 # PROJECT overrides the compose project name, e.g. a second copy: PROJECT=flood-duel-test PORT=9001 scripts/deploy.sh
 set -eu
 cd "$(dirname "$0")/.."
+mkdir -p dist-native # mounted into the container as the homepage downloads; Docker would create it as root
 env=""; [ -f .env ] && env="--env-file .env" # variables already in the environment win over .env
 proxy=${PROXY:-$(sed -n 's/^PROXY=//p' .env 2>/dev/null || true)}
 files="-f docker/docker-compose.yml"

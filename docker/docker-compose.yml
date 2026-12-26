@@ -9,6 +9,7 @@ services:
     networks: [default, backend]
     read_only: true
     tmpfs: [/tmp]
+    volumes: ["../dist-native:/downloads:ro"] # desktop apps offered on the homepage (empty is fine)
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     healthcheck:

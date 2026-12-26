@@ -30,3 +30,5 @@ document.addEventListener('click', e => { // capture: runs before main.js's brow
   call('fullscreen', { toggle: true }).then(showFs);
 }, true);
 call('fullscreen', { toggle: false }).then(showFs);
+
+document.querySelectorAll('.home').forEach(a => (a.hidden = true)); // the app opens the game directly, there is no homepage

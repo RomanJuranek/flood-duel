@@ -13,6 +13,7 @@
     "windows": [
       {
         "title": "Flood Duel",
+        "url": "play/index.html",
         "width": 800,
         "height": 600,
         "resizable": true,
