@@ -88,6 +88,18 @@
   .palette button:disabled { opacity: .18; cursor: not-allowed; }
   @media (max-height: 520px) { .palette button { width: 42px; } .card b { font-size: 1.3rem; } }
 
+  /* board shape picker */
+  .shapebtn { display: flex; align-items: center; gap: 12px; width: 100%; font: inherit; color: var(--fg); background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 6px 12px 6px 6px; text-align: left; }
+  .shapebtn canvas { width: 48px; height: 48px; border-radius: 8px; flex: none; }
+  .shapebtn span:nth-of-type(1) { flex: 1; }
+  .chev { color: var(--dim); }
+  #picker { width: min(680px, calc(100vw - 16px)); max-height: calc(100dvh - 16px); overflow: auto; padding: 18px 14px 14px; }
+  #picker h2 { margin: 0 0 12px; font-size: 1.4rem; }
+  #shapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  #shapes button { display: grid; gap: 6px; justify-items: center; font: inherit; font-size: .85rem; color: var(--fg); background: transparent; border: 2px solid var(--line); border-radius: 14px; padding: 8px 6px; }
+  #shapes button[aria-pressed=true] { border-color: var(--accent); background: #7c8cff26; }
+  #shapes canvas { width: 100%; aspect-ratio: 1; border-radius: 8px; background: #0003; }
+  #shapes small { color: var(--dim); font-size: .75rem; }
   /* winner dialog */
   dialog { border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--fg); padding: 28px 24px 22px; width: min(360px, calc(100vw - 32px)); text-align: center; animation: pop .25s ease-out; }
   dialog::backdrop { background: #000a; backdrop-filter: blur(4px); }
@@ -116,23 +128,7 @@
         <label><input type="radio" name="level" value="1"><span>Normal</span></label>
         <label><input type="radio" name="level" value="2"><span>Hard</span></label>
       </div>
-      <select id="shape" aria-label="Cell shape">
-        <option value="square">⬛ Squares</option>
-        <option value="hex">⬢ Hexagons</option>
-        <option value="triangle">▲ Triangles</option>
-        <option value="rhombille">◆ Rhombi (cubes)</option>
-        <option value="kites">Kites</option>
-        <option value="escher1">Escher: translation (p1)</option>
-        <option value="escher3">Escher: 3-fold (p3)</option>
-        <option value="escher4">Escher: 4-fold (p4)</option>
-        <option value="escher6">Escher: 6-fold (p6)</option>
-        <option value="gulls">Escher: gulls</option>
-        <option value="tetris">Tetris pieces</option>
-        <option value="octagon">Octagons + squares</option>
-        <option value="trihex">Hexagons + squares + triangles</option>
-        <option value="penrose">Penrose rhombi (never repeating)</option>
-        <option value="hat">The hat (single aperiodic tile)</option>
-      </select>
+      <button type="button" id="shapeBtn" class="shapebtn" aria-haspopup="dialog" aria-label="Choose the board shape"><canvas id="shapeCanvas" width="96" height="96"></canvas><span id="shapeName"></span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="row"><label for="w">Width</label><input id="w" type="range" min="4" max="40"><output id="wv"></output></div>
       <div class="row"><label for="h">Height</label><input id="h" type="range" min="4" max="40"><output id="hv"></output></div>
       <div class="row"><label for="k">Colors</label><input id="k" type="range" min="3" max="8"><output id="kv"></output></div>
@@ -160,6 +156,11 @@
   <div id="palette" class="palette"></div>
 </section>
 
+<dialog id="picker" aria-label="Board shape">
+  <h2>Choose the board</h2>
+  <div id="shapes"></div>
+  <button class="btn ghost" type="button" id="pickerClose">Close</button>
+</dialog>
 <dialog id="end">
   <div class="trophy" id="trophy">🏆</div>
   <h2 id="endTitle"></h2>

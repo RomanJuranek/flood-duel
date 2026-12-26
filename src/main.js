@@ -1,7 +1,7 @@
-import { newGame, play, allowed, score, fitBoard } from './game.js';
+import { newGame, play, allowed, score, fitBoard, genColors } from './game.js';
 import { ping } from './telemetry.js';
 import { pickMove } from './ai.js';
-import { cellCount, dims } from './tilings.js';
+import { cellCount, dims, tiling } from './tilings.js';
 
 const PALETTE = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6'];
 const $ = id => document.getElementById(id);
@@ -15,13 +15,50 @@ const cfg = { opp: 'ai', level: 1, shape: 'square', w: 12, h: 12, k: 6, c: 4, p:
 try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY))); } catch {}
 const radio = (name, v) => document.querySelector(`input[name=${name}][value="${v}"]`);
 const DEFAULTS = { opp: 'ai', level: 1 };
-$('shape').value = cfg.shape; $('shape').value ||= 'square'; // an unknown saved shape falls back to squares
+// the Escher tilings are still in tilings.js but not offered; [key, name, note, preview size]
+const SHAPES = [['square', 'Squares', '', [5, 5]], ['hex', 'Hexagons', '', [5, 6]], ['triangle', 'Triangles', '', [6, 5]], ['rhombille', 'Rhombi', 'cubes', [3, 3]], ['kites', 'Kites', '', [3, 4]],
+  ['tetris', 'Tetris pieces', 'random each game', [8, 8]], ['octagon', 'Octagons', 'with squares', [3, 3]], ['trihex', 'Hex mix', 'with squares and triangles', [3, 4]],
+  ['penrose', 'Penrose', 'never repeats', [4, 4]], ['hat', 'The hat', 'one tile, never repeats', [4, 4]]];
+if (!SHAPES.some(([k]) => k === cfg.shape)) cfg.shape = 'square'; // an unknown (or retired) saved shape falls back to squares
+const looks = new Map(); // a small coloured board per shape, drawn once
+function drawPreview(canvas, shape) {
+  if (!looks.has(shape)) {
+    const t = tiling(shape, ...SHAPES.find(([k]) => k === shape)[3]), color = genColors(t.adj, 5, 3);
+    looks.set(shape, { ...t, color });
+  }
+  const { cells, box, color } = looks.get(shape), c = canvas.getContext('2d'), W = canvas.width, sc = (W - 8) / Math.max(box[2] - box[0], box[3] - box[1]);
+  c.clearRect(0, 0, W, W); c.lineJoin = 'round'; c.lineWidth = Math.max(1, W / 60); c.strokeStyle = '#14141b';
+  cells.forEach((poly, i) => {
+    c.beginPath();
+    poly.forEach(([x, y], j) => c[j ? 'lineTo' : 'moveTo'](W / 2 + (x - (box[0] + box[2]) / 2) * sc, W / 2 + (y - (box[1] + box[3]) / 2) * sc));
+    c.closePath(); c.fillStyle = PALETTE[color[i]]; c.fill(); c.stroke();
+  });
+}
+function showShape() {
+  const [, name, note] = SHAPES.find(([k]) => k === cfg.shape);
+  $('shapeName').textContent = name + (note ? ' · ' + note : '');
+  drawPreview($('shapeCanvas'), cfg.shape);
+}
+$('shapeBtn').onclick = () => {
+  const box = $('shapes');
+  if (!box.children.length) { // build the buttons now, draw the boards one per tick so the hat does not freeze the screen
+    SHAPES.forEach(([key, name, note]) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', innerHTML: `<canvas width="240" height="240"></canvas><span></span><small></small>` });
+      b.dataset.shape = key; b.children[1].textContent = name; b.children[2].textContent = note || '\u00a0';
+      b.onclick = () => { cfg.shape = key; $('picker').close(); showShape(); syncSetup(); refit(); };
+      box.append(b);
+    });
+    [...box.children].forEach((b, i) => setTimeout(() => drawPreview(b.firstChild, b.dataset.shape), i * 20));
+  }
+  [...box.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.shape === cfg.shape));
+  $('picker').showModal();
+};
+$('pickerClose').onclick = () => $('picker').close();
 for (const name in DEFAULTS) (radio(name, cfg[name]) ?? radio(name, DEFAULTS[name])).checked = true;
 for (const id of ['w', 'h', 'k', 'c', 'p']) $(id).value = cfg[id];
 
 function syncSetup() {
   for (const name in DEFAULTS) cfg[name] = document.querySelector(`input[name=${name}]:checked`).value;
-  cfg.shape = $('shape').value;
   $('levels').hidden = cfg.opp !== 'ai';
   for (const id of ['w', 'h', 'k', 'c', 'p']) $(id + 'v').textContent = cfg[id] = +$(id).value;
   $('swatches').replaceChildren(...PALETTE.slice(0, cfg.k).map(c => Object.assign(document.createElement('i'), { style: `background:${c}` })));
@@ -44,6 +81,7 @@ document.querySelector('#setup form').oninput = e => {
 };
 $('fit').onclick = () => { cfg.manual = false; refit(); };
 addEventListener('resize', () => !$('setup').hidden && refit());
+showShape();
 syncSetup();
 refit();
 
