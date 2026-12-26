@@ -11,6 +11,10 @@ docker compose -p flood-duel -f docker/docker-compose.yml down
 
 The web image builds in two stages (Node runs the tests and `vite build`, nginx serves `dist/`). `PORT` (default 9000) and `BIND` (default 127.0.0.1) can also go in a `.env` file in the repo root, see `.env.example` (variables set in the environment win over `.env`). The containers restart unless stopped, and the web container has a health check.
 
+## Homepage and downloads
+
+`/` is a short homepage with a **Play online** button; the game itself is at `/play/`. The homepage offers the desktop apps found in `dist-native/`, which the web container mounts read-only as `/downloads/` and lists as JSON. Run `scripts/build-native.sh` and the new files appear on the page without a redeploy. With no builds the download section is hidden. Old versions stay listed in `/downloads/` but the page links only the newest file of each kind, so delete outdated files by hand.
+
 ## Second copy for testing
 
 `PROJECT` names the compose project (default `flood-duel`), so a second copy can run next to the first:

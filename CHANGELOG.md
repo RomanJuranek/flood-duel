@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow 
 
 ### Added
 - Basic telemetry for the online (Docker) deployment: each started and finished game is recorded in a SQLite database with a random game id, timestamps, app version and the game settings. Desktop builds and `npm run dev` contain no telemetry. The endpoint validates everything it stores, is rate limited per client and capped in size, and its container has no internet access.
+- A homepage at `/` with a short introduction, a **Play online** button and download links for the desktop apps. They are listed from the files in `dist-native/`, so the section appears only when builds exist.
+
+### Changed
+- The game moved to `/play/`; the setup screen has a Home link (not shown in the desktop apps, which open the game directly).
+- `scripts/build-native.sh` now writes three versioned files to `dist-native/`: `Flood-Duel-<version>-linux-x86_64`, `Flood-Duel-<version>-x86_64.AppImage` and `Flood-Duel-<version>-windows-x64.zip` (exe and DLL together).
 
 ## [0.6.1] - 2026-12-23
 

@@ -9,7 +9,7 @@ npm run dev                          # dev server (no telemetry)
 npm test                             # node:test: src/*.test.js and docker/telemetry/*.test.js
 npm run build                        # production build into dist/
 scripts/deploy.sh                    # web stack in Docker (see docs/deployment.md)
-scripts/build-native.sh [target]     # Tauri apps in Docker, into dist-native/
+scripts/build-native.sh [target]     # Tauri apps in Docker, into dist-native/ (the homepage lists them)
 ```
 
 ## Layout
@@ -18,7 +18,7 @@ scripts/build-native.sh [target]     # Tauri apps in Docker, into dist-native/
 - `src/tilings.js`: board shapes as polygon lists; adjacency is derived from shared edges. `dims()` gives the real columns and rows, `tiling()` the cells.
 - `src/ai.js`: computer opponent (easy: random, normal: best immediate gain, hard: 3-ply lookahead). Normal and hard never pass while they can capture.
 - `src/main.js`: setup screen, canvas rendering, winner dialog. `src/native.js`: quit button, Esc and window fullscreen, loaded only inside the desktop app. `src/telemetry.js`: game counters, active only when built with `VITE_TELEMETRY=1`.
-- `index.html`: markup and CSS for all screens.
+- `index.html` + `src/home.js`: the homepage at `/` (intro, Play online, downloads read from `/downloads/`). `play/index.html`: the game page at `/play/` with the markup and CSS of all game screens. Vite builds both (`vite.config.js`); the desktop app opens `play/index.html` directly (`src-tauri/tauri.conf.json`).
 - `docker/`: web image (`Dockerfile`, `nginx.conf`), the telemetry collector (`telemetry/`), compose files (`docker-compose.proxy.yml` is an optional override) and `tauri/` (one Dockerfile per desktop target).
 - `scripts/`: `deploy.sh` (web stack) and `build-native.sh` (desktop apps).
 - `src-tauri/`: the Tauri app (Rust shell, window config, icons).
