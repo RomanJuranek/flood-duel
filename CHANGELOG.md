@@ -2,6 +2,11 @@
 
 Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [0.8.1] - 2026-12-27
+
+### Fixed
+- In the desktop app the board picker showed empty previews the second time it was opened. The previews are now drawn on every open.
+
 ## [0.8.0] - 2026-12-27
 
 ### Added

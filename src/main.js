@@ -48,8 +48,9 @@ $('shapeBtn').onclick = () => {
       b.onclick = () => { cfg.shape = key; $('picker').close(); showShape(); syncSetup(); refit(); };
       box.append(b);
     });
-    [...box.children].forEach((b, i) => setTimeout(() => drawPreview(b.firstChild, b.dataset.shape), i * 20));
   }
+  // draw on every open: the desktop webview drops canvas contents while the dialog is closed (boards are cached, so this is cheap after the first time)
+  [...box.children].forEach((b, i) => setTimeout(() => drawPreview(b.firstChild, b.dataset.shape), i * 20));
   [...box.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.shape === cfg.shape));
   $('picker').showModal();
 };
