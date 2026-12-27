@@ -5,7 +5,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/); versions follow 
 ## [0.7.1] - 2026-12-26
 
 ### Added
-- Board shapes: rhombi in three orientations ("cubes"), kites, random Tetris pieces and the "hat", the 2023 aperiodic monotile: one 13-sided tile that never repeats (each game is a random packing, with reflected copies as the tile requires; at most 12 × 12 hexagons, about 110 hats). A board of Tetris pieces rounds its size up so the squares divide into pieces of 4.
+- Board shapes: rhombi in three orientations ("cubes"), kites, random Tetris pieces, random pentominoes (12 pieces of 5 squares), random mixed pieces (3, 4 and 5 squares) and the "hat", the 2023 aperiodic monotile: one 13-sided tile that never repeats (built with the published substitution rules, so every board is a valid piece of the tiling, with a random place and orientation each game; any size). A board of Tetris pieces rounds its size up so the squares divide into pieces of 4, pentominoes into pieces of 5; mixed pieces fit any size.
 - The board shape is chosen on a picker screen: a grid of small boards instead of a dropdown with names.
 - Escher-style tilings (random organic congruent cells in the plane groups p1, p3, p4 and p6, and a hand-drawn "gulls" tile) are in `src/tilings.js` but not offered in the picker yet.
 

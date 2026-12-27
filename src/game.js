@@ -118,6 +118,6 @@ export function fitBoard(shape, aw, ah) {
   const p = Math.max(28, Math.min(aw, ah) / 11), r = p / Math.sqrt(3), t = 1.6 * p, m = 1.9 * p; // p: cell pitch, r: hex radius, t: triangle side, m: lattice pitch of the mixed tilings (small cells stay readable)
   const [w, h] = { hex: [aw / p - 0.5, (ah / r - 0.5) / 1.5], triangle: [2 * aw / t - 1, ah / (t * Math.sqrt(3) / 2)],
     octagon: [aw / m, ah / m], penrose: [aw / (1.1 * p), ah / (1.1 * p)], trihex: [aw / m - 0.5, ah / (m * Math.sqrt(3) / 2)],
-    rhombille: [aw / (1.65 * p), ah / (1.43 * p)], kites: [aw / (3 * p) - 0.5, ah / (3 * p * Math.sqrt(3) / 2)], hat: [aw / (3 * p) - 0.5, ah / (3 * p * Math.sqrt(3) / 2)], tetris: [aw / (0.8 * p), ah / (0.8 * p)] }[shape] ?? [aw / p, ah / p]; // escher: unit cells like squares
+    rhombille: [aw / (1.65 * p), ah / (1.43 * p)], kites: [aw / (3 * p) - 0.5, ah / (3 * p * Math.sqrt(3) / 2)], hat: [aw / (3 * p) - 0.5, ah / (3 * p * Math.sqrt(3) / 2)], tetris: [aw / (0.8 * p), ah / (0.8 * p)], pentomino: [aw / (0.8 * p), ah / (0.8 * p)], polyomino: [aw / (0.8 * p), ah / (0.8 * p)] }[shape] ?? [aw / p, ah / p]; // escher: unit cells like squares
   return [w, h].map(v => Math.min(40, Math.max(4, Math.floor(v))));
 }

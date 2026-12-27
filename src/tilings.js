@@ -84,87 +84,124 @@ function rotationTiling(n, W, T) {
 }
 
 // The "hat" (Smith, Myers, Kaplan and Goodman-Strauss, 2023): one 13-sided tile that tiles the plane only without repeating.
-// It is a union of 8 kites of the deltoidal trihexagonal tiling (the kites above). Rather than the published substitution rules,
-// the board is a random exact cover of a kite patch: every placement of the hat on the kite grid is found by trying its outline
-// in all orientations at every kite vertex, then a depth-first search picks placements (reflected hats included) until
-// every kite of the board is covered.
-const HAT = [[0, 0], [-1, -1], [0, -2], [2, -2], [2, -1], [4, -2], [5, -1], [4, 0], [3, 0], [2, 2], [0, 3], [0, 2], [-1, 2]].map(([x, y]) => [x + y / 2, (y * Math.sqrt(3)) / 2]);
-
+// A board is a window cut from a patch built with the substitution system of the hat paper: four metatiles H, T, P, F, each a cluster of
+// hats, and a rule that assembles 29 of them into a patch that is again made of bigger H, T, P and F. Every level is a valid tiling,
+// so there is no search. The metatile outlines and the assembly rules follow Craig S. Kaplan's "hatviz" (https://github.com/isohedral/hatviz):
+//
+//   BSD 3-Clause License. Copyright (c) 2023, Craig S. Kaplan. Redistribution and use in source and binary forms, with or without
+//   modification, are permitted provided that the following conditions are met: 1. Redistributions of source code must retain the above
+//   copyright notice, this list of conditions and the following disclaimer. 2. Redistributions in binary form must reproduce the above
+//   copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the
+//   distribution. 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products
+//   derived from this software without specific prior written permission. THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND
+//   CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY
+//   AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+//   INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+//   SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
+//   STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF
+//   THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Affine maps are [a, b, tx, c, d, ty]; points are [x, y]. Hat units: the short edge is 1 and the area is 8 * sqrt(3).
 const inPoly = (poly, [x, y]) => poly.reduce((c, p, i) => { const q = poly[(i + 1) % poly.length]; return c ^ ((p[1] > y) !== (q[1] > y) && x < p[0] + ((y - p[1]) / (q[1] - p[1])) * (q[0] - p[0])); }, 0);
-const area = poly => Math.abs(poly.reduce((s, p, i) => { const q = poly[(i + 1) % poly.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
-
-const hatCache = new Map();
-function hatBoard(w, h) {
-  if (!hatCache.has(w + ',' + h)) hatCache.set(w + ',' + h, hatPlaces(w, h));
-  const { patch, places, by, order, clash } = hatCache.get(w + ',' + h), n = patch.length;
-  // Exact cover by depth-first search with forward checking: `count[k]` is the number of hats that can still cover kite k,
-  // and a kite left with none ends the branch at once. Branch on the kite with the fewest, among the first 40 still open.
-  for (let tries = 0; tries < 60; tries++) {
-    const at = new Int8Array(n).fill(-1), live = new Uint8Array(places.length).fill(1), count = Int32Array.from(by, l => l.length), put = []; let budget = 20000, from = 0;
-    const fill = () => {
-      while (from < order.length && at[order[from]] >= 0) from++;
-      if (from === order.length) return true;
-      const saved = from; let best = -1;
-      for (let q = from, seen = 0; q < order.length && seen < 40; q++) if (at[order[q]] < 0) { seen++; if (best < 0 || count[order[q]] < count[best]) best = order[q]; }
-      for (const j of by[best].filter(j => live[j]).sort(() => Math.random() - 0.5)) {
-        if (--budget < 0) break;
-        const dropped = []; let dead = false;
-        places[j].forEach(i => (at[i] = 1));
-        for (const c of clash[j]) if (live[c]) { live[c] = 0; dropped.push(c); for (const i of places[c]) if (--count[i] === 0 && at[i] < 0) dead = true; }
-        put.push(j);
-        if (!dead && fill()) return true;
-        put.pop(); places[j].forEach(i => (at[i] = -1));
-        for (const c of dropped) { live[c] = 1; for (const i of places[c]) count[i]++; }
-        from = saved;
-      }
-      from = saved;
-      return false;
-    };
-    if (fill()) return put.map(j => places[j].map(i => patch[i]));
+const HR3 = Math.sqrt(3) / 2, hexPt = (x, y) => [x + 0.5 * y, HR3 * y];
+const HAT = [[0, 0], [-1, -1], [0, -2], [2, -2], [2, -1], [4, -2], [5, -1], [4, 0], [3, 0], [2, 2], [0, 3], [0, 2], [-1, 2]].map(([x, y]) => hexPt(x, y));
+const mmul = (A, B) => [A[0] * B[0] + A[1] * B[3], A[0] * B[1] + A[1] * B[4], A[0] * B[2] + A[1] * B[5] + A[2], A[3] * B[0] + A[4] * B[3], A[3] * B[1] + A[4] * B[4], A[3] * B[2] + A[4] * B[5] + A[5]];
+const minv = T => { const d = T[0] * T[4] - T[1] * T[3]; return [T[4] / d, -T[1] / d, (T[1] * T[5] - T[2] * T[4]) / d, -T[3] / d, T[0] / d, (T[2] * T[3] - T[0] * T[5]) / d]; };
+const mpt = (M, [x, y]) => [M[0] * x + M[1] * y + M[2], M[3] * x + M[4] * y + M[5]];
+const mtrans = (x, y) => [1, 0, x, 0, 1, y], mrot = a => [Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.cos(a), 0];
+const mrotAbout = (p, a) => mmul(mtrans(p[0], p[1]), mmul(mrot(a), mtrans(-p[0], -p[1])));
+const matchSeg = (p, q) => [q[0] - p[0], p[1] - q[1], p[0], q[1] - p[1], q[0] - p[0], p[1]]; // the unit interval onto p -> q
+const matchTwo = (p1, q1, p2, q2) => mmul(matchSeg(p2, q2), minv(matchSeg(p1, q1))); // p1 -> q1 onto p2 -> q2
+const lineHit = (p1, q1, p2, q2) => {
+  const d = (q2[1] - p2[1]) * (q1[0] - p1[0]) - (q2[0] - p2[0]) * (q1[1] - p1[1]), u = ((q2[0] - p2[0]) * (p1[1] - p2[1]) - (q2[1] - p2[1]) * (p1[0] - p2[0])) / d;
+  return [p1[0] + u * (q1[0] - p1[0]), p1[1] + u * (q1[1] - p1[1])];
+};
+const HAT_TILE = { shape: HAT, hat: true };
+const meta = (shape, kids) => ({ shape, children: kids.map(([T, geom]) => ({ T, geom })) });
+const [H_INIT, T_INIT, P_INIT, F_INIT] = (() => {
+  const HO = [[0, 0], [4, 0], [4.5, HR3], [2.5, 5 * HR3], [1.5, 5 * HR3], [-0.5, HR3]], PO = [[0, 0], [4, 0], [3, 2 * HR3], [-1, 2 * HR3]], FO = [[0, 0], [3, 0], [3.5, HR3], [3, 2 * HR3], [-1, 2 * HR3]];
+  const half = mmul(mtrans(0, 2 * HR3), mmul([0.5, HR3, 0, -HR3, 0.5, 0], [0.5, 0, 0, 0, 0.5, 0]));
+  return [
+    meta(HO, [[matchTwo(HAT[5], HAT[7], HO[5], HO[0]), HAT_TILE], [matchTwo(HAT[9], HAT[11], HO[1], HO[2]), HAT_TILE], [matchTwo(HAT[5], HAT[7], HO[3], HO[4]), HAT_TILE],
+      [mmul(mtrans(2.5, HR3), mmul([-0.5, -HR3, 0, HR3, -0.5, 0], [0.5, 0, 0, 0, -0.5, 0])), HAT_TILE]]),
+    meta([[0, 0], [3, 0], [1.5, 3 * HR3]], [[[0.5, 0, 0.5, 0, 0.5, HR3], HAT_TILE]]),
+    meta(PO, [[[0.5, 0, 1.5, 0, 0.5, HR3], HAT_TILE], [half, HAT_TILE]]),
+    meta(FO, [[[0.5, 0, 1.5, 0, 0.5, HR3], HAT_TILE], [half, HAT_TILE]]),
+  ];
+})();
+// How a patch is assembled from the four metatiles: [tile] places the first; [i, edge, tile, edge'] glues a tile's edge onto an edge of
+// the i-th placed one; [i, a, j, b, tile, edge] glues it into the corner between two placed ones.
+const PATCH_RULES = [['H'], [0, 0, 'P', 2], [1, 0, 'H', 2], [2, 0, 'P', 2], [3, 0, 'H', 2], [4, 4, 'P', 2], [0, 4, 'F', 3], [2, 4, 'F', 3], [4, 1, 3, 2, 'F', 0], [8, 3, 'H', 0], [9, 2, 'P', 0],
+  [10, 2, 'H', 0], [11, 4, 'P', 2], [12, 0, 'H', 2], [13, 0, 'F', 3], [14, 2, 'F', 1], [15, 3, 'H', 4], [8, 2, 'F', 1], [17, 3, 'H', 0], [18, 2, 'P', 0], [19, 2, 'H', 2], [20, 4, 'F', 3],
+  [20, 0, 'P', 2], [22, 0, 'H', 2], [23, 4, 'F', 3], [23, 0, 'F', 3], [16, 0, 'P', 2], [9, 4, 0, 2, 'T', 2], [4, 0, 'F', 3]];
+function hatPatch([H, T, P, F]) {
+  const shapes = { H, T, P, F }, kids = [];
+  for (const r of PATCH_RULES) {
+    if (r.length === 1) { kids.push({ T: [1, 0, 0, 0, 1, 0], geom: shapes[r[0]] }); continue; }
+    let from, to, tile, edge; // glue edge `edge` of `tile` onto the segment from -> to
+    if (r.length === 4) {
+      const c = kids[r[0]], poly = c.geom.shape;
+      from = mpt(c.T, poly[(r[1] + 1) % poly.length]); to = mpt(c.T, poly[r[1]]); [, , tile, edge] = r;
+    } else {
+      const a = kids[r[0]], b = kids[r[2]];
+      from = mpt(b.T, b.geom.shape[r[3]]); to = mpt(a.T, a.geom.shape[r[1]]); [, , , , tile, edge] = r;
+    }
+    const g = shapes[tile], q = g.shape;
+    kids.push({ T: matchTwo(q[edge], q[(edge + 1) % q.length], from, to), geom: g });
   }
-  throw new Error('no hat packing');
+  return { shape: [], children: kids };
 }
+// The next level: the patch's children regrouped into bigger H, T, P and F metatiles.
+function hatMetatiles(patch) {
+  const ev = (n, i) => mpt(patch.children[n].T, patch.children[n].geom.shape[i]), sub = (p, q) => [p[0] - q[0], p[1] - q[1]], add = (p, q) => [p[0] + q[0], p[1] + q[1]];
+  const bps1 = ev(8, 2), bps2 = ev(21, 2), rbps = mpt(mrotAbout(bps1, -2 * Math.PI / 3), bps2), p72 = ev(7, 2), p252 = ev(25, 2);
+  const llc = lineHit(bps1, rbps, ev(6, 2), p72);
+  let w = sub(ev(6, 2), llc);
+  const ho = [llc, bps1]; w = mpt(mrot(-Math.PI / 3), w);
+  ho.push(add(ho[1], w), ev(14, 2)); w = mpt(mrot(-Math.PI / 3), w);
+  ho.push(sub(ho[3], w), ev(6, 2));
+  const pick = ids => ids.map(i => [patch.children[i].T, patch.children[i].geom]);
+  const po = [p72, add(p72, sub(bps1, llc)), bps1, llc], fo = [bps2, ev(24, 2), ev(25, 0), p252, add(p252, sub(llc, bps1))];
+  const bbb = add(ho[1], sub(ho[4], ho[5])), aaa = ho[2], to = [bbb, mpt(mrotAbout(bbb, -Math.PI / 3), aaa), aaa];
+  return [meta(ho, pick([0, 9, 16, 27, 26, 6, 1, 8, 10, 15])), meta(to, pick([11])), meta(po, pick([7, 2, 3, 4, 28])), meta(fo, pick([21, 20, 22, 23, 24, 25]))];
+}
+const hatsOf = (m, T = [1, 0, 0, 0, 1, 0], out = []) => { if (m.hat) out.push(T); else for (const c of m.children) hatsOf(c.geom, mmul(T, c.T), out); return out; };
 
-// All hats that fit on the kite patch of a w x h board, and the kites a board has to cover (the middle of the patch).
-function hatPlaces(w, h) {
-  const patch = GEN.kites(w + 8, h + 8), n = patch.length, cen = patch.map(centroid), pts = new Map();
-  patch.forEach(k => k.forEach(p => pts.set(key(p), p)));
-  // hat edges are 1 and sqrt(3) long, the kite's short and long sides: scale the hat so its unit is the kite's short side
-  const side = Math.min(...patch[0].map((p, i) => Math.hypot(p[0] - patch[0][(i + 1) % 4][0], p[1] - patch[0][(i + 1) % 4][1])));
-  const cell = 1.5, bin = new Map(); // spatial hash of kite centres
-  cen.forEach((c, i) => { const b = Math.floor(c[0] / cell) + ',' + Math.floor(c[1] / cell); if (!bin.has(b)) bin.set(b, []); bin.get(b).push(i); });
-  const near = (x0, y0, x1, y1) => { const out = []; for (let a = Math.floor(x0 / cell); a <= Math.floor(x1 / cell); a++) for (let b = Math.floor(y0 / cell); b <= Math.floor(y1 / cell); b++) out.push(...(bin.get(a + ',' + b) ?? [])); return out; };
-  const found = new Map();
-  for (const [vx, vy] of pts.values()) for (let r = 0; r < 24; r++) for (const m of [1, -1]) { // every vertex, rotation (15 degree steps) and reflection
-    const c = Math.cos((r * Math.PI) / 12), sn = Math.sin((r * Math.PI) / 12);
-    const poly = HAT.map(([x, y]) => [vx + side * (c * x - sn * m * y), vy + side * (sn * x + c * m * y)]);
-    if (!poly.every(p => pts.has(key(p)))) continue; // a real hat has all its corners on kite corners
-    const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]), inside = near(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)).filter(i => inPoly(poly, cen[i]));
-    // all 8 kites must lie wholly inside (a corner nudged towards the kite's centre stays inside the hat)
-    if (inside.length !== 8 || !inside.every(i => patch[i].every(q => inPoly(poly, [q[0] + 0.02 * (cen[i][0] - q[0]), q[1] + 0.02 * (cen[i][1] - q[1])])))) continue;
-    found.set(inside.sort((a, b) => a - b).join(), inside);
+// the hat outline with a vertex at every unit step (its one edge of length 2 is cut in two), so neighbouring hats share identical edges
+const HAT_STEPS = HAT.flatMap((p, i) => { const q = HAT[(i + 1) % HAT.length], n = Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 1.2); return n > 1 ? [p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]] : [p]; });
+// A patch of `level` substitutions, built once per level and kept.
+const hatLevels = [];
+function hatLevel(n) {
+  while (hatLevels.length <= n) {
+    const patch = hatPatch(hatLevels.length ? hatMetatiles(hatLevels[hatLevels.length - 1].patch) : [H_INIT, T_INIT, P_INIT, F_INIT]);
+    hatLevels.push({ patch, hats: hatsOf(patch).map(T => HAT_STEPS.map(p => mpt(T, p).map(v => 2 * v))) }); // the metatile outlines are drawn at half the size of the hat
   }
-  const places = [...found.values()], by = Array.from({ length: n }, () => []);
-  places.forEach((pl, j) => pl.forEach(i => by[i].push(j)));
-  // the board is the middle of the patch: the kites inside a window of the size of a w x h kites board
-  const box = pts => [0, 1].map(d => [Math.min(...pts.map(p => p[d])), Math.max(...pts.map(p => p[d]))]), small = box(GEN.kites(w, h).map(centroid)), all = box(cen);
-  const win = small.map(([lo, hi], d) => [(all[d][0] + all[d][1] - (hi - lo)) / 2, (all[d][0] + all[d][1] + (hi - lo)) / 2]);
-  const order = cen.map((c, i) => i).filter(i => [0, 1].every(d => cen[i][d] >= win[d][0] - 1e-6 && cen[i][d] <= win[d][1] + 1e-6));
-  const clash = places.map(pl => [...new Set(pl.flatMap(i => by[i]))]); // the hats that share a kite with this one, itself included
-  return { patch, places, by, clash, order: order.sort((a, b) => cen[a][1] - cen[b][1] || cen[a][0] - cen[b][0]) };
+  return hatLevels[n];
+}
+// hats whose centre lies in a w x h window (hat units) in the middle of the patch, in a random orientation and place. The edge of a
+// substitution patch is ragged, so the window is only accepted when a grid of points over all of it falls inside hats.
+function hatBoard(width, height) {
+  const centreOf = poly => poly.reduce((c, p) => [c[0] + p[0] / poly.length, c[1] + p[1] / poly.length], [0, 0]);
+  for (let level = 0; ; level++) {
+    const hats = hatLevel(level).hats, cen = hats.map(centreOf), mid = cen.reduce((c, p) => [c[0] + p[0] / cen.length, c[1] + p[1] / cen.length], [0, 0]);
+    const ext = cen.reduce((m, p) => Math.max(m, Math.hypot(p[0] - mid[0], p[1] - mid[1])), 0), half = 0.5 * Math.hypot(width, height);
+    if (ext < half + 4) continue; // too small even for the middle
+    for (let tries = 0; tries < 8; tries++) {
+      const turn = (Math.floor(Math.random() * 6) * Math.PI) / 3, M = mmul(mrot(turn), [Math.random() < 0.5 ? -1 : 1, 0, 0, 0, 1, 0]);
+      const spread = Math.max(0, ext / 2 - half - 4), cx = (Math.random() - 0.5) * spread, cy = (Math.random() - 0.5) * spread;
+      const pos = [], c2 = [];
+      hats.forEach((poly, i) => { // only the hats near the window are turned
+        const [x, y] = mpt(M, [cen[i][0] - mid[0], cen[i][1] - mid[1]]);
+        if (Math.abs(x - cx) <= width / 2 + 6 && Math.abs(y - cy) <= height / 2 + 6) { pos.push(poly.map(p => mpt(M, [p[0] - mid[0], p[1] - mid[1]]))); c2.push([x, y]); }
+      });
+      const covered = Array.from({ length: 17 * 17 }, (_, k) => [cx + ((k % 17) / 16 - 0.5) * width, cy + (((k / 17) | 0) / 16 - 0.5) * height]).every(pt => pos.some(poly => inPoly(poly, pt)));
+      if (covered) return pos.filter((_, i) => Math.abs(c2[i][0] - cx) <= width / 2 && Math.abs(c2[i][1] - cy) <= height / 2);
+    }
+  }
 }
 
-// The outline of a union of kites: the sides that belong to one kite only, chained into a polygon with a vertex at every kite corner.
-function kiteUnion(kites) {
-  const edges = kites.flatMap(k => k.map((p, i) => [p, k[(i + 1) % 4]])), has = new Set(edges.map(([a, b]) => key(a) + '>' + key(b)));
-  const next = new Map(edges.filter(([a, b]) => !has.has(key(b) + '>' + key(a))).map(([a, b]) => [key(a), [a, b]])), first = [...next.values()][0], poly = [];
-  for (let e = first, i = 0; i <= edges.length; e = next.get(key(e[1])), i++) { poly.push(e[0]); if (key(e[1]) === key(first[0])) return poly; }
-  throw new Error('kites do not form one outline');
-}
-
-// The 19 orientations of the 7 tetrominoes; type groups a piece with its mirror image (S/Z, L/J).
-const ORIENTATIONS = (() => {
-  const base = { I: [[0, 0], [1, 0], [2, 0], [3, 0]], O: [[0, 0], [1, 0], [0, 1], [1, 1]], T: [[0, 0], [1, 0], [2, 0], [1, 1]], S: [[1, 0], [2, 0], [0, 1], [1, 1]], L: [[0, 0], [0, 1], [0, 2], [1, 2]] };
+// All orientations (turned and mirrored) of a set of polyominoes; type groups a piece with its mirror image (S/Z, L/J).
+function orientations(base) {
   const seen = new Set(), out = [];
   for (const [type, cells] of Object.entries(base)) for (let m = 0; m < 2; m++) for (let r = 0; r < 4; r++) {
     let c = cells.map(([x, y]) => [m ? -x : x, y]);
@@ -175,13 +212,21 @@ const ORIENTATIONS = (() => {
     if (!seen.has(id)) { seen.add(id); out.push({ type, cells: c }); }
   }
   return out;
-})();
+}
+const TROMINOES = orientations({ I: [[0, 0], [1, 0], [2, 0]], V: [[0, 0], [0, 1], [1, 1]] }); // 6 orientations
+const TETROMINOES = orientations({ I: [[0, 0], [1, 0], [2, 0], [3, 0]], O: [[0, 0], [1, 0], [0, 1], [1, 1]], T: [[0, 0], [1, 0], [2, 0], [1, 1]], S: [[1, 0], [2, 0], [0, 1], [1, 1]], L: [[0, 0], [0, 1], [0, 2], [1, 2]] }); // 19
+const PENTOMINOES = orientations({ F: [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2]], I: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]], L: [[0, 0], [0, 1], [0, 2], [0, 3], [1, 3]], N: [[1, 0], [1, 1], [0, 2], [1, 2], [0, 3]],
+  P: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]], T: [[0, 0], [1, 0], [2, 0], [1, 1], [1, 2]], U: [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1]], V: [[0, 0], [0, 1], [0, 2], [1, 2], [2, 2]],
+  W: [[0, 0], [0, 1], [1, 1], [1, 2], [2, 2]], X: [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]], Y: [[1, 0], [0, 1], [1, 1], [1, 2], [1, 3]], Z: [[0, 0], [1, 0], [1, 1], [1, 2], [2, 2]] }); // 63
+const MIXED = [...TROMINOES, ...TETROMINOES, ...PENTOMINOES];
 
-// Random tetromino packing of a w x h square grid by depth-first search (first free cell, random piece); null if it takes too long.
-// A placement is rejected at once when it leaves a small closed pocket whose size is not a multiple of 4: without that the search
-// drowns in dead ends on big boards.
-function packTetrominoes(w, h) {
-  const at = new Int32Array(w * h).fill(-1), pieces = []; let budget = 20000;
+// Random packing of a w x h square grid with polyominoes by depth-first search (first free cell, random piece); null if it takes too long.
+// Every piece size is equally likely, whatever the number of orientations it has. A placement is rejected at once when it leaves a small
+// closed pocket whose size no sum of the piece sizes makes (a multiple of 4 for tetrominoes): without that the search drowns in dead ends on big boards.
+function packPieces(w, h, orients) {
+  const at = new Int32Array(w * h).fill(-1), pieces = []; let budget = 5000;
+  const sizes = [...new Set(orients.map(o => o.cells.length))], perSize = Object.fromEntries(sizes.map(n => [n, orients.filter(o => o.cells.length === n).length]));
+  const fillable = [true]; for (let n = 1; n <= 13; n++) fillable[n] = sizes.some(k => n >= k && fillable[n - k]);
   const pocketOk = sq => {
     const seen = new Set();
     for (const [X, Y] of sq) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -196,7 +241,7 @@ function packTetrominoes(w, h) {
         }
       }
       comp.forEach(c => seen.add(c));
-      if (comp.length <= 12 && comp.length % 4) return false;
+      if (comp.length <= 12 && !fillable[comp.length]) return false;
     }
     return true;
   };
@@ -204,7 +249,7 @@ function packTetrominoes(w, h) {
     let pos = from; while (pos < w * h && at[pos] >= 0) pos++;
     if (pos === w * h) return true;
     const x = pos % w, y = (pos / w) | 0;
-    for (const o of [...ORIENTATIONS].sort(() => Math.random() - 0.5)) {
+    for (const { o } of orients.map(o => ({ o, k: -Math.log(Math.random()) * perSize[o.cells.length] })).sort((a, b) => a.k - b.k)) { // random order, a piece size as likely as any other
       const sq = o.cells.map(([cx, cy]) => [x + cx - o.cells[0][0], y + cy]);
       if (!sq.every(([X, Y]) => X >= 0 && X < w && Y < h && at[Y * w + X] < 0) || --budget < 0) continue;
       sq.forEach(([X, Y]) => (at[Y * w + X] = pieces.length)); pieces.push({ type: o.type, squares: sq });
@@ -226,6 +271,16 @@ function outline(squares) {
   const start = [...next.values()][0], poly = [start];
   for (let p = next.get(start.join()); p.join() !== start.join(); p = next.get(p.join())) poly.push(p);
   return poly;
+}
+
+function polyominoBoard(w, h, orients) {
+  for (let attempt = 0; ; attempt++) {
+    const pieces = packPieces(w, h, orients);
+    if (!pieces) continue;
+    const cells = pieces.map(p => outline(p.squares)), cen = cells.map(anchor), adj = adjacency(cells);
+    const d = cells.map((_, i) => cen[i][0] + cen[i][1]), [a, b] = [Math.min(...d), Math.max(...d)].map(v => d.indexOf(v));
+    if (adj[a].length === adj[b].length || attempt > 100) return cells;
+  }
 }
 
 const GEN = {
@@ -307,10 +362,13 @@ const GEN = {
   escher6: (w, h) => rotationTiling(3, w / 2 + 0.5, h * H),
   // The hat: see hatBoard. Redrawn until both starts have as many neighbours; w x h counts the hexagons of the kite patch.
   hat: (w, h) => {
+    // the window has the proportions of a w x h board of kites and the area of its kites (each one a eighth of a hat, sqrt(3) in hat units)
+    const kites = GEN.kites(w, h), pts = kites.flat(), ext = d => Math.max(...pts.map(p => p[d])) - Math.min(...pts.map(p => p[d]));
+    const k = Math.sqrt((kites.length * Math.sqrt(3)) / (ext(0) * ext(1))), span = d => ext(d) * k;
     for (let attempt = 0; ; attempt++) {
-      const cells = hatBoard(w, h).map(kiteUnion), adj = adjacency(cells), d = cells.map(anchor).map(c => c[0] + c[1]);
+      const cells = hatBoard(span(0), span(1)), adj = adjacency(cells), d = cells.map(anchor).map(c => c[0] + c[1]);
       const [a, b] = [Math.min(...d), Math.max(...d)].map(v => d.indexOf(v));
-      if (adj[a].length === adj[b].length || attempt > 30) return cells;
+      if (adj[a].length === adj[b].length || attempt > 100) return cells;
     }
   },
   // Gulls: a hand-drawn translation tile (p1): wings up (the V in the top and bottom edge), a head on the right edge.
@@ -319,18 +377,12 @@ const GEN = {
       Array.from({ length: 15 }, (_, i) => { const t = (i + 1) / 16; return [t, -0.28 * Math.exp(-(((t - 0.62) / 0.13) ** 2))]; }));
     return grid(w, h, (x, y) => tile.map(([a, b]) => [x + a, y + b]));
   },
-  // Tetris: the board is packed with random tetrominoes (made of unit squares). Redrawn until the pieces on both starts
-  // have as many neighbours. w * h must be a multiple of 4 (see dims).
+  // Tetris, pentominoes and mixed pieces: the board is packed with random polyominoes (made of unit squares). Redrawn until the pieces on
+  // both starts have as many neighbours. w * h must be a multiple of the piece size (see dims); mixed pieces fit any size.
   // shortcut: only the neighbour count is matched, not the piece shape (matching both took seconds on a 40 x 40 board).
-  tetris: (w, h) => {
-    for (let attempt = 0; ; attempt++) {
-      const pieces = packTetrominoes(w, h);
-      if (!pieces) continue;
-      const cells = pieces.map(p => outline(p.squares)), cen = cells.map(anchor), adj = adjacency(cells);
-      const d = cells.map((_, i) => cen[i][0] + cen[i][1]), [a, b] = [Math.min(...d), Math.max(...d)].map(v => d.indexOf(v));
-      if (adj[a].length === adj[b].length || attempt > 100) return cells;
-    }
-  },
+  tetris: (w, h) => polyominoBoard(w, h, TETROMINOES),
+  pentomino: (w, h) => polyominoBoard(w, h, PENTOMINOES),
+  polyomino: (w, h) => polyominoBoard(w, h, MIXED),
   // Penrose P3 (thick and thin rhombi, never repeating): deflate a wheel of ten Robinson triangles, glue the halves
   // into rhombi, keep those whose centre lies in a w x h rectangle. rot: random, so every game gets another patch.
   // shortcut: the label's cell count (rot = 0) can differ by a few cells from the real board; no point-symmetry, so prizes and starts are only roughly fair.
@@ -367,13 +419,11 @@ const GEN = {
 // when w + h is odd, so an even sum gets one extra row. Offset-row hexagon lattices (trihex) need an even number of rows.
 // The tetrominoes cover w * h unit squares, so that must be a multiple of 4. Kites come from the trihex board.
 export const dims = (shape, w, h) => {
-  if (shape === 'tetris') { while ((w * h) % 4) h++; return [w, h]; }
-  // shortcut: hat boards stop at 12 x 12 hexagons (~110 hats), the packing search gets slow beyond that; a smarter generator would grow the board from the published substitution rules
-  if (shape === 'hat') return [Math.min(w, 12), Math.min(h + (h % 2), 12)];
+  if (shape === 'tetris' || shape === 'pentomino') { while ((w * h) % (shape === 'tetris' ? 4 : 5)) h++; return [w, h]; }
   if (shape === 'escher4') return [w + (w % 2), h + (h % 2)]; // the window is centred on a vertex, so it holds an even number of cells
   return [w, (shape === 'triangle' && (w + h) % 2 === 0) || ((shape === 'trihex' || shape === 'kites' || shape === 'hat') && h % 2) ? h + 1 : h];
 };
-export const cellCount = (shape, w, h) => (shape === 'tetris' ? (w * dims(shape, w, h)[1]) / 4 : shape === 'hat' ? Math.round(GEN.kites(...dims(shape, w, h)).length / 8) : GEN[shape](...dims(shape, w, h), 0).length);
+export const cellCount = (shape, w, h) => (shape === 'tetris' || shape === 'pentomino' || shape === 'polyomino' ? (w * dims(shape, w, h)[1]) / { tetris: 4, pentomino: 5, polyomino: 4 }[shape] : shape === 'hat' ? Math.round(GEN.kites(...dims(shape, w, h)).length / 8) : GEN[shape](...dims(shape, w, h), 0).length);
 
 // Two cells are neighbours when they share an edge (touching at a corner does not count).
 function adjacency(cells) {

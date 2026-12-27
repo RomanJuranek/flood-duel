@@ -17,8 +17,8 @@ const radio = (name, v) => document.querySelector(`input[name=${name}][value="${
 const DEFAULTS = { opp: 'ai', level: 1 };
 // the Escher tilings are still in tilings.js but not offered; [key, name, note, preview size]
 const SHAPES = [['square', 'Squares', '', [5, 5]], ['hex', 'Hexagons', '', [5, 6]], ['triangle', 'Triangles', '', [6, 5]], ['rhombille', 'Rhombi', 'cubes', [3, 3]], ['kites', 'Kites', '', [3, 4]],
-  ['tetris', 'Tetris pieces', 'random each game', [8, 8]], ['octagon', 'Octagons', 'with squares', [3, 3]], ['trihex', 'Hex mix', 'with squares and triangles', [3, 4]],
-  ['penrose', 'Penrose', 'never repeats', [4, 4]], ['hat', 'The hat', 'one tile, never repeats', [4, 4]]];
+  ['tetris', 'Tetris pieces', '4 squares each', [8, 8]], ['pentomino', 'Pentominoes', '5 squares each', [10, 10]], ['polyomino', 'Mixed pieces', '3, 4 and 5 squares', [8, 8]], ['octagon', 'Octagons', 'with squares', [3, 3]], ['trihex', 'Hex mix', 'with squares and triangles', [3, 4]],
+  ['penrose', 'Penrose', 'never repeats', [4, 4]], ['hat', 'The hat', 'one tile, never repeats', [6, 6]]];
 if (!SHAPES.some(([k]) => k === cfg.shape)) cfg.shape = 'square'; // an unknown (or retired) saved shape falls back to squares
 const looks = new Map(); // a small coloured board per shape, drawn once
 function drawPreview(canvas, shape) {
@@ -63,7 +63,7 @@ function syncSetup() {
   for (const id of ['w', 'h', 'k', 'c', 'p']) $(id + 'v').textContent = cfg[id] = +$(id).value;
   $('swatches').replaceChildren(...PALETTE.slice(0, cfg.k).map(c => Object.assign(document.createElement('i'), { style: `background:${c}` })));
   const [cw, ch] = dims(cfg.shape, cfg.w, cfg.h);
-  $('cells').textContent = `${cw} × ${ch} · ${cfg.shape === 'penrose' ? '≈ ' : ''}${cellCount(cfg.shape, cfg.w, cfg.h)} cells`;
+  $('cells').textContent = `${cw} × ${ch} · ${['penrose', 'polyomino'].includes(cfg.shape) ? '≈ ' : ''}${cellCount(cfg.shape, cfg.w, cfg.h)} cells`;
   $('fit').hidden = !cfg.manual;
   try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {}
 }

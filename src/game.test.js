@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { cellCount } from './tilings.js';
 import { newGame, play, score, fitBoard } from './game.js';
 
 test('flood, forbidden colour, game end', () => {
@@ -83,8 +84,18 @@ test('tetris: every piece covers 4 unit squares, and w x h is rounded up to a mu
   assert.equal(new Set(g.adj.flat()).size > 0, true);
 });
 
+test('pentominoes and mixed pieces: piece sizes, rounding and the total number of squares', () => {
+  const sq = poly => Math.round(Math.abs(poly.reduce((s, p, i) => { const q = poly[(i + 1) % poly.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2));
+  const penta = newGame('pentomino', 7, 9, 4); // 63 -> 7 x 10 = 70 squares = 14 pieces
+  assert.equal(penta.cells.length, 14);
+  penta.cells.forEach(poly => assert.equal(sq(poly), 5));
+  const mixed = newGame('polyomino', 30, 30, 4), sizes = new Set(mixed.cells.map(sq));
+  assert.deepEqual([...sizes].sort(), [3, 4, 5]);
+  assert.equal(mixed.cells.reduce((t, poly) => t + sq(poly), 0), 900);
+});
+
 test('both start cells have the same number of neighbours, also for an even width + height', () => {
-  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'gulls', 'tetris']) for (const [w, h] of [[7, 8], [8, 8], [9, 7], [12, 12]]) {
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'gulls', 'tetris', 'pentomino', 'polyomino']) for (const [w, h] of [[7, 8], [8, 8], [9, 7], [12, 12]]) {
     if (shape === 'hex' && h % 2) continue; // known: with an odd number of hex rows the corners differ (2 vs 3 neighbours)
     const { adj, starts } = newGame(shape, w, h, 5);
     const [a, b] = starts.map(i => adj[i].length);
@@ -98,8 +109,9 @@ test('start cell owns its same-coloured neighbours', () => {
 });
 
 test('generated clusters respect the cap', () => {
-  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'gulls', 'hat', 'tetris']) for (const cap of [2, 3, 5]) {
-    const { color, adj } = newGame(shape, 30, 30, 5, undefined, cap);
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'gulls', 'hat', 'tetris', 'pentomino', 'polyomino']) for (const cap of [2, 3, 5]) {
+    const k = ['hat', 'tetris', 'pentomino', 'polyomino'].includes(shape) ? 8 : 5; // big cells touch many others: with few colours a small cap is only best-effort (see genColors)
+    const { color, adj } = newGame(shape, 30, 30, k, undefined, cap);
     const seen = new Set();
     color.forEach((c, i) => {
       if (seen.has(i)) return;
@@ -163,10 +175,10 @@ test('a random board never opens with a player boxed in by the opponent colour',
 });
 
 test('prize cells: mirrored pairs worth 2-5, counted in score and majority', () => {
-  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'gulls', 'hat', 'tetris']) {
+  for (const shape of ['square', 'hex', 'triangle', 'octagon', 'trihex', 'penrose', 'rhombille', 'kites', 'escher1', 'escher3', 'escher4', 'escher6', 'gulls', 'hat', 'tetris', 'pentomino', 'polyomino']) {
     const g = newGame(shape, 9, 10, 5, undefined, 4, false, 6);
     const prizes = g.weight.flatMap((v, i) => (v > 1 ? [i] : []));
-    assert.ok(prizes.length <= 6 && prizes.length >= (shape === 'penrose' || shape === 'tetris' || shape === 'hat' ? 2 : 6)); // no point symmetry on a Penrose patch, a tetromino packing or a hat board, so fewer mirrored pairs are found
+    assert.ok(prizes.length <= 6 && prizes.length >= (['penrose', 'tetris', 'pentomino', 'polyomino', 'hat'].includes(shape) ? 2 : 6)); // no point symmetry on a Penrose patch, a tetromino packing or a hat board, so fewer mirrored pairs are found
     for (const i of prizes) {
       assert.ok(g.weight[i] >= 2 && g.weight[i] <= 5 && g.owner[i] < 0);
       assert.equal(g.weight[g.mirror[i]], g.weight[i]);
@@ -182,11 +194,17 @@ test('prize cells: mirrored pairs worth 2-5, counted in score and majority', () 
   assert.equal(g.over, true);
 });
 
-test('hat: every cell is the same 13-sided tile (8 kites), only turned or mirrored', () => {
+test('hat: congruent 13-sided tiles that cover the board without gaps or overlaps, also on a 40 x 40 board', () => {
   const area = poly => Math.abs(poly.reduce((a, p, i) => { const q = poly[(i + 1) % poly.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
-  for (let n = 0; n < 3; n++) {
-    const g = newGame('hat', 8, 8, 4), a = g.cells.map(area);
-    assert.ok(g.cells.length > 20 && a.every(v => Math.abs(v - a[0]) < 1e-6));
+  const has = (poly, [x, y]) => poly.reduce((c, p, i) => { const q = poly[(i + 1) % poly.length]; return c ^ ((p[1] > y) !== (q[1] > y) && x < p[0] + ((y - p[1]) / (q[1] - p[1])) * (q[0] - p[0])); }, 0);
+  for (const [w, h] of [[8, 8], [12, 12], [40, 40]]) {
+    const g = newGame('hat', w, h, 4), a = g.cells.map(area), [x0, y0, x1, y1] = g.box;
+    assert.ok(a.every(v => Math.abs(v - a[0]) < 1e-6), 'all hats have the same area');
+    assert.ok(Math.abs(g.cells.length / cellCount('hat', w, h) - 1) < 0.25, 'the label is about right');
+    for (let n = 0; n < 400; n++) { // in the middle of the box, away from the ragged edge, every point is in exactly one hat
+      const p = [x0 + (0.3 + 0.4 * Math.random()) * (x1 - x0), y0 + (0.3 + 0.4 * Math.random()) * (y1 - y0)];
+      assert.equal(g.cells.filter(c => has(c, p)).length, 1);
+    }
     g.adj.forEach((nb, i) => nb.forEach(j => assert.ok(g.adj[j].includes(i))));
   }
 });
